@@ -27,6 +27,7 @@ pub fn split(corpus: &Corpus, n: usize) -> Vec<Corpus> {
             inject_every_default: corpus.inject_every_default,
             inject_count_default: corpus.inject_count_default,
             texts_dir: Vec::new(),
+            seed_file: corpus.seed_file.clone(),
             texts,
         })
         .collect()

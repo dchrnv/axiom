@@ -1328,6 +1328,50 @@ pub fn handle_meta_mutate(
                 MetaAction::None
             }
 
+            ":inject-seed" => {
+                // :inject-seed <path.yaml>      — инжектировать seed-файл в SUTRA
+                // :inject-seed dry <path.yaml>  — preview без инъекции
+                use crate::ingester::seed::load_seed;
+                let (dry, path_str) = match parts.get(1).copied() {
+                    Some("dry") => (true, parts.get(2).copied().unwrap_or("")),
+                    Some(p) => (false, p),
+                    None => {
+                        writeln!(output, "  Usage: :inject-seed [dry] <path.yaml>").unwrap();
+                        return MetaMutateResult { output, action: MetaAction::None };
+                    }
+                };
+                let path = std::path::Path::new(path_str);
+                match anchor_set {
+                    None => {
+                        writeln!(output, "  inject-seed requires anchor set (start with config/anchors)").unwrap();
+                    }
+                    Some(arc) => {
+                        match load_seed(path, &arc) {
+                            Err(e) => writeln!(output, "  inject-seed failed: {e}").unwrap(),
+                            Ok(result) => {
+                                if !result.missing_anchors.is_empty() {
+                                    writeln!(output, "  missing anchors: {}", result.missing_anchors.join(", ")).unwrap();
+                                }
+                                let count = result.commands.len();
+                                if dry {
+                                    writeln!(output, "  dry: {} seed tokens would be injected", count).unwrap();
+                                    for cmd in &result.commands {
+                                        let id = u32::from_le_bytes(cmd.payload[40..44].try_into().unwrap_or([0;4]));
+                                        writeln!(output, "    sutra_id=0x{id:08X}").unwrap();
+                                    }
+                                } else {
+                                    for cmd in result.commands {
+                                        engine.process_command(&cmd);
+                                    }
+                                    writeln!(output, "  injected {count} seed tokens into SUTRA").unwrap();
+                                }
+                            }
+                        }
+                    }
+                }
+                MetaAction::None
+            }
+
             _ => MetaAction::None,
         };
     MetaMutateResult { output, action }
@@ -1415,5 +1459,7 @@ pub(crate) const HELP_TEXT: &str = "\
   :import [traces|skills] [path]
   :ingest <path.md|path.axiom.yaml>  — загрузить файл и инжектировать в движок (grow-режим)
   :ingest dry <path>                 — preview без инъекции (чанки, секции, подсистемы)
+  :inject-seed <path.yaml>           — инжектировать seed-файл в SUTRA (по якорям AnchorSet)
+  :inject-seed dry <path>            — preview: показать токены без инъекции
   :help [cmd]           — справка по команде
   :quit                 — завершить";

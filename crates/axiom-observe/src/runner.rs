@@ -21,10 +21,8 @@ const TRAINING_SAMPLE_EVERY: u64 = 200;
 pub struct ObsRunner {
     engine: AxiomEngine,
     perceptor: TextPerceptor,
+    anchor_set: Option<Arc<AnchorSet>>,
     /// Rolling average для avg_shell_similarity (OBS-TD-02).
-    /// EMA с α=0.3: обновляется только когда текущее значение > 0.
-    /// Кандидаты кристаллизуются быстро (~60 тиков) — между снапшотами (500 тиков)
-    /// активных кандидатов нет, поэтому сырое значение всегда 0.
     shell_similarity_ema: f32,
 }
 
@@ -74,12 +72,12 @@ impl ObsRunner {
             Err(e) => eprintln!("[observe] meta_primitives not loaded: {e}"),
         }
 
-        let perceptor = match anchor_set {
-            Some(set) => TextPerceptor::with_anchors(set),
+        let perceptor = match &anchor_set {
+            Some(set) => TextPerceptor::with_anchors(Arc::clone(set)),
             None => TextPerceptor::new(),
         };
 
-        Ok(Self { engine, perceptor, shell_similarity_ema: 0.0 })
+        Ok(Self { engine, perceptor, anchor_set, shell_similarity_ema: 0.0 })
     }
 
     pub fn run(&mut self, corpus: &Corpus) -> (Vec<TickSnapshot>, Vec<InjectionEvent>) {
@@ -126,6 +124,29 @@ impl ObsRunner {
             Some(id) => format!("[observe/shard{id}]"),
             None => "[observe]".to_string(),
         };
+
+        // Seed-инъекция перед прогоном (если задана в corpus.yaml)
+        if let Some(ref seed_path_str) = corpus.seed_file {
+            if let Some(ref arc) = self.anchor_set {
+                use axiom_agent::ingester::seed::load_seed;
+                let seed_path = std::path::Path::new(seed_path_str);
+                match load_seed(seed_path, arc) {
+                    Ok(result) => {
+                        let count = result.commands.len();
+                        for cmd in result.commands {
+                            self.engine.process_command(&cmd);
+                        }
+                        if !result.missing_anchors.is_empty() {
+                            eprintln!("{prefix} seed missing anchors: {}", result.missing_anchors.join(", "));
+                        }
+                        eprintln!("{prefix} injected {count} seed tokens from {seed_path_str}");
+                    }
+                    Err(e) => eprintln!("{prefix} seed load failed ({seed_path_str}): {e}"),
+                }
+            } else {
+                eprintln!("{prefix} seed_file ignored (no anchor set loaded)");
+            }
+        }
 
         // Build injection schedule: tick -> list of entry indices
         let mut schedule: HashMap<u64, Vec<usize>> = HashMap::new();

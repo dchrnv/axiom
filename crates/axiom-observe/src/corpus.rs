@@ -68,6 +68,9 @@ pub struct Corpus {
     /// Батч-импорт .txt файлов из директорий.
     #[serde(default)]
     pub texts_dir: Vec<TextsDirConfig>,
+    /// Seed-файл для инъекции перед прогоном (путь относительно YAML).
+    #[serde(default)]
+    pub seed_file: Option<String>,
 }
 
 impl Corpus {
