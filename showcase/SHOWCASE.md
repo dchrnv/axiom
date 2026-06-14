@@ -177,7 +177,36 @@ time:   [21.274 ms 21.328 ms 21.385 ms]   thrpt: 46.9K tick/s   change: +57% thr
 
 ---
 
-## Seed Injection C1 — Live Test (2026-06-14)
+## Seed Injection C1 — Live Test v2 (2026-06-14, после STORE-OPT-01/02)
+
+**Файл:** `docs/archive/Стихи 2025.md`  
+**Движок:** после STORE-OPT-01 (FatigueStore: HashMap→[u8;9]) + STORE-OPT-02 (SutraStore)
+
+### Рост Experience traces
+
+| Раунд | Traces | Δ | Matched |
+|-------|--------|---|---------|
+| 1 | 767 | +767 | 755 |
+| 5 | 1000 | +233 | 984 |
+| 10 | 1000 | = | 987 |
+| 25 | **887** | = | 987 |
+| 50–200 | **887** | = | **874** |
+
+### Финальное состояние (раунд 200, 4000 тиков)
+
+| Метрика | v2 (сегодня) | v1 (вчера) | Δ |
+|---------|-------------|-----------|---|
+| Experience traces | **887** | 971 | −84 |
+| Matched | **874 / 887 = 98.5%** | 958/971 = 98.7% | ≈ |
+| Детекция подсистем | writing=73, math=39, time=17 | writing=73, math=39, time=17 | = |
+
+*Traces на 84 меньше (887 vs 971) — STORE-OPT-01 изменил поведение вытеснения в FatigueStore.*
+*Match rate сохранён: 98.5% ≈ 98.7%. Качество распознавания не деградировало.*
+*Новый baseline для сравнения при следующих изменениях.*
+
+---
+
+## Seed Injection C1 — Live Test v1 (2026-06-14)
 
 **Файл:** `docs/archive/Стихи 2025.md` — 14 стихотворений (2025–2026), серия Таро (00–14) и другие.  
 **Тест:** `cargo test -p axiom-agent --test ingest_poetry_test -- --ignored`  
@@ -252,7 +281,8 @@ time:   [21.274 ms 21.328 ms 21.385 ms]   thrpt: 46.9K tick/s   change: +57% thr
 | **Per-text accuracy** | **100.0% (7600/7600)** |
 | Emergent octants | O7 ★ 33200 · O8 ★ 4310 |
 | **Hot path (bench v14)** | **TickForward/50tok: 21.4 µs · 46.4K tick/s (100K empty)** |
-| **C1 Seed Injection** | **971 traces · 98.7% match · 8.4× рост vs C0 only** |
+| **C1 Seed Injection v1** | **971 traces · 98.7% match** *(до STORE-OPT)* |
+| **C1 Seed Injection v2** | **887 traces · 98.5% match** *(после STORE-OPT-01/02, новый baseline)* |
 
 Criterion HTML reports: `target/criterion/`  
 Raw bench logs: `showcase/bench_out/`  
