@@ -27,8 +27,8 @@ pub struct FatigueStore {
 `apply_to_weights` читает только `activation_loads` — 36 байт вместо 72 в cache.
 Каждый массив помещается в полкэш-линии, без захвата `recovery_debts`.
 
-**Когда:** когда `apply_to_weights` станет измеримым hotspot (сейчас не является).
-При расширении числа подсистем >16 — пересмотреть вместе со STORE-OPT-04.
+**Когда:** до того как число вызовов `apply_to_weights` вырастет вместе с системой.
+Рефактор при 9 подсистемах — чистая замена структуры. При 100+ подсистемах это будет ломать всё вокруг.
 
 ---
 
@@ -44,26 +44,25 @@ SoA по колонкам весов:
 pub struct SutraStoreSoA {
     sutra_ids:    Vec<u32>,
     primary:      Vec<SubsystemId>,   // колонка для scan
-    col_writing:  Vec<u8>,            // колонка весов writing
+    weights:      [[u8; N_SUBSYSTEMS]],  // row-major или column-major
+    // или явно:
+    col_writing:  Vec<u8>,
     col_math:     Vec<u8>,
-    // ...N колонок по числу подсистем
+    // ...по колонке на каждую подсистему
 }
 ```
 
 **Выигрыш:**
-- `dominant_primary()` → SIMD scan по `primary: Vec<SubsystemId>` (contiguous, vectorizable)
-- `frames_with_primary(sub)` → один проход по колонке, без random access в HashMap
-- При 1000+ sutras: column scan с AVX2/AVX-512 vs HashMap iteration
+- `dominant_primary()` → SIMD scan по `primary: Vec<SubsystemId>` (contiguous, AVX-vectorizable)
+- `frames_with_primary(sub)` → один проход по одной колонке вместо итерации HashMap
+- Масштаб: при 10K Frame-анкеров column scan с AVX-512 = качественно другая скорость
 
-**Трейдофф:** `get_profile(sutra_id)` требует `binary_search` вместо O(1).
-Оправдано только когда агрегатные запросы горячее точечного доступа.
+**Трейдофф:** `get_profile(sutra_id)` требует `binary_search` или вторичного индекса.
+Решение: держать HashMap<u32, usize> как индекс → O(1) lookup + cache-friendly columns.
 
-**Когда:** когда `SutraStore` регулярно содержит >500 записей и `dominant_primary()`
-попадает в профиль как hotspot. Сейчас Frame-профилей ~10-20. Revisit после
-production-прогона с реальным корпусом.
-
-**Why:** система не останется в текущем масштабе — при тысячах Frame-анкеров
-column layout + SIMD = качественный скачок производительности агрегатов.
+**Когда:** до того как SutraStore начнёт расти в production. Архитектурный переход
+при 20 записях — чистый рефактор. При 10K — болезненная хирургия с переписыванием
+всех потребителей. Axiom строится для масштаба — Foundation должен это отражать.
 
 ---
 
