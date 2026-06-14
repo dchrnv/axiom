@@ -1,13 +1,32 @@
 # AXIOM Status
 
-**Обновлено:** 2026-06-14
+**Обновлено:** 2026-06-14 (v84)
 **Правила разработки:** [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md)
 
 ---
 
 ## Текущее состояние
 
-**1807 тестов (all features), TEST-TD-01 — pre-existing (DEFERRED)**
+**1816 тестов (all features), TEST-TD-01 — pre-existing (DEFERRED)**
+
+CORPUS-TD-01 ✅ (2026-06-14): реальный текстовый корпус + OBS Real кнопка.
+  corpus.rs: +content_file (ссылка на .txt/.md), +texts_dir (батч-импорт директорий), поддержка .md.
+  shard.rs: новые поля Corpus propagated в шарды.
+  corpus_real.yaml: 6 директорий × auto-import + corpora/texts/ (без expected_subsystem).
+  corpora/: 13 .txt (writing×3, math×3, logic×2, time×2, values×2, morality×2).
+  corpora/texts/: Бхагавад_гита.md (odt→md, без макросов) + Стихи_2025.md.
+  lab.rs: +obs_real job → corpus_real.yaml → obs_out/.
+  Lab.tsx: +OBS Real кнопка (второй слот в Lab, рядом с OBS Quick).
+
+INJECT-TD-01 ✅ (2026-06-14): Seed Library + CLI + OBS интеграция.
+  ingester/seed.rs: SeedFile + SeedToken → Vec<UclCommand> через AnchorSet.get_by_id().
+    stable_id 0x5000_0001+ (бит 30+28, не пересекается с text/vision/temporal/bigram).
+    4 unit-теста (determinism, range, unique, payload).
+  meta_commands.rs: :inject-seed <path.yaml> [dry] — CLI команда.
+    dry: показывает sutra_id без инъекции; с AnchorSet обязателен.
+  corpus.rs: +seed_file: Option<String> — путь к seed-файлу относительно YAML.
+  runner.rs: +anchor_set поле; seed инъекция перед run_inner основным циклом.
+  seeds/writing_c1.yaml: пример (writing_metaphor/style/narrative, mass 100-120, temp 180-200).
 
 STORE-OPT-01 ✅ (2026-06-14): HashMap→массив для bounded-хранилищ axiom-experience.
   SubsystemId::index()->usize + ALL_SUBSYSTEMS:[SubsystemId;9] в types.rs.
@@ -472,7 +491,7 @@ Performance & Tooling Sprint ✅ (2026-05-29):
 | axiom-experience | 64 | AxialStore, **SutraStore** (SutraRecord: depth+profile+modality, STORE-OPT-02), EmergentPrimitiveStore, MetaStore; FatigueStore + SubsystemFatigue (V7-B2); Modality (Text/Vision/Internal); Octant (8), SubsystemId (+Morality/Abstractions/Dilemmas), EvaluationLevel |
 | axiom-neural | 28 | Neural Integration Этап 1: ReactivationDepthModel (1D-CNN Conv1D(9→32,k=3)→Conv1D(32→64,k=5)→GAP→Linear(64→32)→Linear(32→8/1), INPUT_SIZE=1539, ~13K params); FftFrontend (rustfft, static scratch); ConfidenceCalibrator; AdvisorMode {Rule, Neural}; ReactivationDepthConfig from_arch(); load/save .bin (bincode); нет alloc в infer() |
 | axiom-runtime | 665 (684 features adapters) | AxiomEngine, Guardian, Over-Domain Layer (FrameWeaver V1.3, AxialEvaluator V3.0, ContextRecognizer V6.0+V7, **NeuralAdvisor V3.0** + NeuralReactivationDepthAdvisor (mode=Rule/Neural, 1ms timeout, fallback), OverDomainArbiter V3.0, **Sensorium V2.0**, **Waves V1.0**), DREAM Phase V1.1, Gateway, Channel, EventBus, TickSchedule (+subsystem_gravity_interval=500), **SubsystemGravityRule** (PRIM-TD-03); **SEN-TD-01**: BroadcastSnapshot удалён, last_dream_summary pub, SensoriumState единственный runtime-пульс; broadcast.rs: LastDreamSummary+DomainDetailSnapshot+TokenSnapshot+ConnectionSnapshot; subsystem_gravity.rs; inject_anchor_tokens → set_shell_registry (Shell-TD-02) |
-| axiom-agent | 164 (187 telegram,opensearch) | TextPerceptor (2-path detect_subsystem + perceive_and_bond→SEMANTIC_ANCHOR_BOND=0x0B01; text_stable_id 0x4000_0001+; anchor_sutra_id mirror); AnchorMatchTable: domain+layer якоря в id_to_position (P4b); L0VisionPerceptor (V7-E2); MessageEffector, CliChannel + CLI Extended V1.0 + Anchor commands; tick_loop (CliState, adaptive sleep, ConfigWatcher, domain hot-reload, RunBench), AdapterCommand, ServerMessage; External Adapters Phase 0–5; Telegram (feature), OpenSearch (feature) |
+| axiom-agent | 205 (all features) | TextPerceptor (4-path); ingester/: FileIngester (load_md/load_dataset), **SeedLoader** (seed.rs: SeedFile→Vec\<UclCommand\> через AnchorSet, stable_id 0x5000_0001+); :inject-seed CLI; AnchorMatchTable; L0VisionPerceptor; TemporalPerceptor; MessageEffector, CliChannel + CLI Extended V1.0; External Adapters 0–5 |
 | axiom-persist | 37 | MemoryWriter, MemoryLoader, MemoryManifest, AutoSaver, exchange (bincode); ARB-TD-05 TrustConfig calibration roundtrip; ARB-TD-06 CognitiveProfile octant_weights roundtrip |
 | axiom-protocol | 41 | EngineCommand(15)/Event/Message, SystemSnapshot+TokenFieldPoint, ConfigSchema, BenchSpec, AdapterInfo, FrameWeaverStats(syntactic_layer_activations); postcard round-trip; WS-5: +PerfSnapshot, TraceSnapshot, TensionTraceSnapshot, ReflectorSnapshot, CognitiveDepthSnapshot, ImpulsesSnapshot; SystemSnapshot: +perf/traces/tension/reflector/cognitive_depth/impulses/skills_count |
 | axiom-broadcasting | 7 | BroadcastServer, BroadcastHandle (sensorium_live: RwLock<Option<String>>, update_sensorium(), latest_sensorium_json()), subscription filter, heartbeat (BRD-TD-06: pong timeout test через raw TCP), build_system_snapshot (прямые запросы к &AxiomEngine, без BroadcastSnapshot); BroadcastSnapshot удалён (SEN-TD-01 Фаза F) |
@@ -483,8 +502,8 @@ Performance & Tooling Sprint ✅ (2026-05-29):
 | axiom-corpus | 4 | Corpus loader: 8 текстовых корпусов для OBS-прогонов |
 | tools/axiom-dashboard | 6 | egui/eframe Desktop GUI — Status, Space View, Domain List, Input panels |
 | tools/axiom-tray | 6 | Системный трей (ksni): StatusNotifierItem, poll /api/status каждые 2s, Start/Stop axiom-node, Open Workstation |
-| axiom-observe | — | ObsRunner, OBS-01: автоматизация прогонов, MetricsCollector, report.md; **training_data.jsonl** (каждые 200 тиков: FFT features[1539] + teacher reactivation_weights[8]) |
-| **Итого** | **1807** (all features) + TEST-TD-01 (DEFERRED) | |
+| axiom-observe | 4 | ObsRunner (+anchor_set поле, seed_file инъекция перед циклом), corpus.rs (+content_file, +texts_dir, .md поддержка, +seed_file), shard.rs propagates new fields; report.md; training_data.jsonl |
+| **Итого** | **1816** (all features) + TEST-TD-01 (DEFERRED) | |
 
 ---
 

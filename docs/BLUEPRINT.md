@@ -2,7 +2,7 @@
 
 **Назначение:** Плотный технический контекст для AI-ассистента. Не документация для людей.  
 **Обновлено:** 2026-06-14  
-**Тесты:** 1807 (all features), TEST-TD-01 (DEFERRED)
+**Тесты:** 1816 (all features), TEST-TD-01 (DEFERRED)
 
 ---
 
@@ -101,10 +101,11 @@ axiom-agent      — TextPerceptor (4-path: слово→AnchorMatchTable→crys
                    ingester/: FileIngester (load_md/load_dataset/dry_run_md → Vec<UclCommand>);
                      dataset.rs: AxiomDataset (.axiom.yaml), InjectMode {Grow, Anchor}, Chunk;
                      markdown.rs: parse_markdown() → секции+абзацы, COMPOSITION bonds;
-                     C1 seeds: crystal_bigrams() → bigram_stable_id (0x4800_0001+, бит 30+27),
-                       token_type=1, mass=120, temp=200, C1_z=C0_z+200;
-                   :ingest [dry] <path> — CLI команда (в handle_meta_mutate);
-                   process_command(InjectToken) = SUTRA только; process_and_observe = полный Arbiter путь;
+                     C1 seeds: crystal_bigrams() → bigram_stable_id (0x4800_0001+, бит 30+27);
+                   seed.rs (INJECT-TD-01): SeedFile + SeedToken → Vec<UclCommand> через AnchorSet;
+                     seed_stable_id (0x5000_0001+, бит 30+28); load_seed(path, anchor_set);
+                   :ingest [dry] <path> — CLI команда;
+                   :inject-seed [dry] <path.yaml> — инжекция seed-файла в SUTRA;
                    MessageEffector, CliChannel, meta_commands, tick_loop,
                    AdapterCommand, ServerMessage,
                    External Adapters 0A–5 + telegram (feature), opensearch (feature)
@@ -117,10 +118,12 @@ axiom-node       — самостоятельный бинарный узел: t
                    ServeDir(web_dist) для Workstation V2 SPA;
                    NodeCmd channel: unbounded mpsc, HTTP handlers → tick loop;
                    CMB-TD-03: после apply_dream_depth_update публикует CrossModalBondProposed
-axiom-observe    — автоматизация OBS-01: Corpus, ObsRunner, TickSnapshot V6, report.md;
-                   training_data.jsonl: каждые TRAINING_SAMPLE_EVERY=200 тиков →
-                   TrainingExample {tick, features[1539], reactivation_weights[8],
-                   teacher_confidence, meta} — FFT-признаки, консистентны с моделью
+axiom-observe    — автоматизация OBS: ObsRunner (+anchor_set: Option<Arc<AnchorSet>>), TickSnapshot V6, report.md;
+                   Corpus: texts (inline/content_file) + texts_dir (батч .txt/.md) + seed_file;
+                   Workflow: seed_file → inject before tick-loop → texts → training_data.jsonl;
+                   corpora/: writing×3, math×3, logic×2, time×2, values×2, morality×2 + texts/;
+                   config/obs/corpus_real.yaml → Lab "OBS Real" кнопка в Workstation;
+                   training_data.jsonl: TRAINING_SAMPLE_EVERY=200, features[1539], teacher
 tools/axiom-web  — React 18 SPA (Vite + Zustand): 8 табов (Overview/Domains/Traces/
                    Internals/Conversation/Phase C/Patterns/Lab);
                    AdvisoryQueue confirm/reject, SVG sparklines, domain grid
