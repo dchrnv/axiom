@@ -1,7 +1,7 @@
 # Axiom Roadmap
 
-**Версия:** 81.0
-**Дата:** 2026-06-13
+**Версия:** 82.0
+**Дата:** 2026-06-14
 
 ---
 
@@ -13,54 +13,44 @@ axiom-core → axiom-arbiter → axiom-domain → axiom-runtime
 axiom-config → axiom-genome → axiom-frontier    axiom-persist
 axiom-space → axiom-shell → axiom-heartbeat         ↑
 axiom-ucl → axiom-upo                          axiom-agent (axiom-cli)
-axiom-corpus       axiom-neural   axiom-seed        ↑
+axiom-corpus  axiom-neural  axiom-seed              ↑
                                                axiom-broadcasting
 ```
 
-**1779 тестов (all features), TEST-TD-01 (DEFERRED).**
+**1797 тестов (all features), TEST-TD-01 (DEFERRED).**
+
+---
 
 ## Следующие задачи
 
+### STORE-OPT-01 — HashMap→массив для bounded-хранилищ (активная задача)
 
-### Store Optimization (ожидает завершения Foundation)
+**Где:** `crates/axiom-experience/src/`
 
-- **STORE-OPT-01** — HashMap→массив для bounded-хранилищ (axiom-experience):
-  - `SubsystemId::index()` + `ALL_SUBSYSTEMS` в types.rs (фундамент)
-  - `FatigueStore`: `HashMap<SubsystemId, SubsystemFatigue>` → `[SubsystemFatigue; 9]`
-  - `InterpretationProfile.weights`: `HashMap<SubsystemId, u8>` → `[u8; 9]`
-  - `MetaStore`: `HashMap<MetaSubsystemId, MetaActivation>` → `[Option<MetaActivation>; 7]`
-  - Обновить `apply_to_weights` сигнатуру под новый тип weights.
-  - Custom MetaSubsystemId (0x1100+) — в DEFERRED (STORE-TD-01).
-- **STORE-OPT-02** — per-sutra консолидация: объединить AxialStore + SutraDepthStore +
-  InterpretationProfileStore + ModalityStore + shell_registry в один `HashMap<u32, SutraRecord>`.
-  Делать после OPT-01 (когда weights уже массив).
+- `SubsystemId::index() -> usize` + `ALL_SUBSYSTEMS: [SubsystemId; 9]` в `types.rs` — фундамент для всего
+- `FatigueStore`: `HashMap<SubsystemId, SubsystemFatigue>` → `[SubsystemFatigue; 9]`
+- `InterpretationProfile.weights`: `HashMap<SubsystemId, u8>` → `[u8; 9]`
+- `MetaStore`: `HashMap<MetaSubsystemId, MetaActivation>` → `[Option<MetaActivation>; 7]`
+- Обновить `FatigueStore::apply_to_weights` сигнатуру под новый тип weights
+- Custom MetaSubsystemId (0x1100+) → DEFERRED (STORE-TD-01)
 
-### INGEST-01 — FileIngester + AxiomDataset (следующая активная задача)
+### STORE-OPT-02 — per-sutra консолидация (после OPT-01)
 
-Решения согласованы с Opus (2026-06-13). Спека: `docs/spec/Ingestion/INGEST_V1_0.md`.
-
-- **FileIngester в axiom-agent** — .md → чанки по секциям → TextPerceptor → UCL команды.
-  Чанкинг: Вариант Б (секции, заголовок + COMPOSITION bonds к абзацам).
-- **AxiomDataset формат** (`.axiom.yaml`) — entries с id/content/tags, inject_mode: grow|anchor.
-  grow = дефолт (книги, через MAYA, может забыться).
-  anchor = только осознанно (фундамент, boot/DREAMING, инвариант 11).
-- **Seed Compiler в axiom-seed** — FileIngester → Seed Compiler (уже спроектирован).
-  Не строить второй путь в SUTRA.
-- **CLI команда `:load file.md`** в axiom-agent.
-- **subsystem_hint** = проверочный (не директивный) в grow-режиме; лог расхождений.
-- **Дубликаты** = подкрепление (stable_id детерминирован), не баг.
-- **SubsystemGravity** не различает источник — нет «импортированного» в SUTRA.
-
+Объединить AxialStore + SutraDepthStore + InterpretationProfileStore +
+ModalityStore + shell_registry в один `HashMap<u32, SutraRecord>`.
+Один lookup вместо пяти, лучшая cache locality.
 
 ---
 
 ## Не в активном плане
 
+- **FOUND-TD-02** — Seed Injection C1 полная (Seed Compiler подключение). См. DEFERRED.
+- **FOUND-TD-03** — Composition Rules V1.0 (абстракции через декларативные формулы). После C1 устоялся.
 - **OBS-MON-01/02** — Мониторинг трасс и activity dynamics. См. DEFERRED.md.
 - **COMP-01** — Vital Signs окно (Companion). См. DEFERRED.md.
 - **V7-D: SubsystemExport/Import** — обмен подсистемами между инстансами.
 - **V8** — Axiogenesis through Dilemmas. После 6+ месяцев реальной работы.
-- **Neural Integration Этап 2** — AudioPerceptor, Speech Commands, Vision. После обучения модели (NEURAL-TD-01/02).
+- **Neural Integration Этап 2** — AudioPerceptor, Speech Commands, Vision. После обучения модели.
 - **Neural Integration Этап 3** — ультразвук, расширенный STT. После этапа 2.
 
 ---
