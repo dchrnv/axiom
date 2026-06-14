@@ -1,8 +1,8 @@
 # Axiom — Performance Overview
 
-> **For those without context.** This is a snapshot of a cognitive engine written in Rust,
-> showing observability run results and benchmark numbers — before and after a round of
-> architectural cleanup. Hardware is a budget laptop, nothing exotic.
+> **For those without context.** This is a snapshot of a cognitive engine written in Rust —
+> observability runs, benchmarks, and organic text experiments. Hardware is a budget laptop.
+> Updated 2026-06-14. Work in progress, documented honestly.
 
 ---
 
@@ -10,10 +10,9 @@
 
 A semantic processing engine. It takes text input, routes it through 8 specialized
 semantic domains (ASHTI layer), consolidates in a synthesis layer (MAYA), and builds
-experiential traces over time. Think of it as a runtime that continuously classifies
-and cross-references what it sees — not an LLM, something lower-level and deterministic.
+experiential traces over time. Deterministic, no GPU, no external ML runtime at inference.
 
-Written in Rust. No GPU. No external ML runtime at inference time.
+Written in Rust. Three people working on it: one human, two AI assistants (Claude Sonnet and Opus).
 
 **Architecture at a glance:**
 
@@ -26,7 +25,7 @@ Text → TextPerceptor → SUTRA (input domain)
          ↓
     EXPERIENCE       ←  resonance search, reflex hits, tension traces
          ↓
-  Over-Domain Layer  ←  FrameWeaver, ContextRecognizer, AxialEvaluator (read-only + UCL commands)
+  Over-Domain Layer  ←  FrameWeaver, ContextRecognizer, AxialEvaluator, NeuralAdvisor, Arbiter
 ```
 
 ---
@@ -35,184 +34,221 @@ Text → TextPerceptor → SUTRA (input domain)
 
 | | |
 |---|---|
-| CPU | AMD Ryzen 5 3500U (2019 mobile, 4c/8t, ~1.4 GHz base) |
+| CPU | AMD Ryzen 5 3500U (2019 mobile, 4c/8t) |
 | RAM | 6 GiB |
 | OS | Arch Linux, kernel 6.19.9 |
 | Rust | 1.91.1 stable, `--release` |
 | Bench tool | Criterion 0.5 |
 
-Budget laptop. No tuning, no pinning, no special flags.
+---
+
+## OBS Run — Synthetic Corpus (100% baseline)
+
+**Corpus:** 19 entries, 8 subsystems, 200 000 ticks.
+
+| Metric | Value |
+|--------|-------|
+| Subsystem detection | **100%** (7 600 / 7 600) |
+| Experience traces | 8 (stable from tick ~10 000) |
+| Dilemmas resolved | 8 |
+| Reflex hits | 7 578 / 7 600 |
+| Emergent depth O7 | 33 200 ★ |
+| Avg coherence | 0.250 (expected — 8 diverse membrane profiles) |
+
+The synthetic corpus is written to match the anchors exactly. 100% is the ceiling,
+not the target.
 
 ---
 
-## OBS Run — Semantic Detection Accuracy
+## OBS Run — Real Text Corpus (first run, 2026-06-14)
 
-**What OBS measures:** inject 19 semantically distinct texts (corpus) into the engine
-200 000 ticks total (~400 injections per text). Count how often the engine correctly
-identifies which subsystem a text belongs to (math vs music vs logic vs morality etc.).
+**What changed:** we built a real corpus — 15 texts written as actual prose across
+6 subsystems: writing (essays, narrative, rhetoric), mathematics (analysis, algebra,
+combinatorics), logic (deduction, argumentation), time, values, morality. Plus two
+organic texts (see below).
 
-**Corpus:** 19 entries covering 8 subsystems:
-`mathematics · logic · writing · music · time · values · morality · abstractions`
+**Result: 96.5% per-text accuracy** on real prose that wasn't written to match anchors.
 
-### Before (June 5, 2026 baseline)
+| Entry | Expected | Accuracy |
+|-------|----------|---------|
+| All writing texts (×3) | writing | ✓ 100% |
+| All mathematics texts (×3) | mathematics | ✓ 100% |
+| All logic texts (×2) | logic | ✓ 100% |
+| All time texts (×2) | time | ✓ 100% |
+| utilitarian, axiology | values | ✓ 100% |
+| deontology, moral_dilemma | morality | ✓ 100% |
+| haidt_foundations | morality | ~ 46% |
+| Бхагавад-гита, Стихи 2025 | — | (no expected, see below) |
 
-| Subsystem | Example entry | Accuracy |
-|-----------|--------------|---------|
-| mathematics/geometry | "евклидово пространство..." | ~59% |
-| morality/consequences | "этика последствий..." | 0% |
-| morality/duty | "долг и обязательство..." | ~47% |
-| writing/metaphor | "перенос значения..." | 0% |
-| writing/style | "краткость — сестра..." | 0% |
-| abstractions | "абстрактные категории..." | 0% |
-| logic, math, music, time, values | various | 100% |
-| **Overall per-text** | | **68.7%** (5 223 / 7 600) |
+**haidt_foundations 46%:** Haidt's moral foundations framework straddles the values/morality
+boundary by design — "справедливость" hits both `val_just` (values) and `m3_fair` (morality).
+Structural ambiguity, not a bug.
 
-### After (June 13, 2026)
-
-| Subsystem | Accuracy |
-|-----------|---------|
-| All 19 entries | ✓ 100% |
-| **Overall per-text** | **100.0%** (7 600 / 7 600) |
-
-**What changed:** Coordinate system cleanup (positions carry proximity only, not
-semantic meaning), removed ~1 200 lines of global gravity pulling tokens toward
-origin, fixed anchor tag mismatches for `abstractions` and `morality` subsystems,
-recalibrated coherence threshold.
-
-### OBS Final State (current)
-
-| Metric | Value | Note |
-|--------|-------|------|
-| Engine ticks | 200 000 | |
-| Corpus injections | 7 600 | 400/text × 19 texts |
-| Subsystem detection | **100%** | all 19 entries |
-| Experience traces | 8 | stable from tick ~10 000 |
-| Dilemmas resolved | 8 | all resolved by tick 10 000 |
-| Avg shell similarity | 0.734 | cosine across experience traces |
-| Reflex hits | 7 578 / 7 600 | engine recognizing familiar patterns |
-| Multi-pass events | 7 600 / 7 600 | coherence threshold 0.784 is strict |
-| Avg coherence score | 0.250 | expected: 8 domains apply diverse membrane transforms |
-| Emergent depth O7 | 33 200 | above candidate threshold (≥3 000) |
-| Emergent depth O8 | 4 310 | above candidate threshold |
-
-> **On coherence 0.250:** The engine checks agreement across 8 domains on 4 fields
-> (temperature ±8, mass ±5, valence ±3, position.x ±2). Different membrane profiles
-> per domain intentionally spread values — 1/4 fields agreeing is the expected steady state.
-> Detection accuracy is 100% regardless.
+**What failed first:** `deontology.txt` was placed in `values/` but its language ("долг",
+"деонтология", "категорический императив") maps to morality anchors. Moved to `morality/`,
+instant 100%. The corpus classification was wrong, not the engine.
 
 ---
 
-## Benchmarks — Before & After
+## Organic Text Experiments (2026-06-14)
 
-`cargo bench -p axiom-bench`, all Criterion measurements, median values.
+Two texts with no expected subsystem — tested as-is, no tuning.
 
-### Hot Path (the number that matters most)
+### Стихи 2025 (poetry, 14 poems)
 
-| | Before (v13) | After (v14) | Δ |
-|--|-------------|------------|---|
-| **TickForward / 50 tokens** | 24.2 µs | **21.4 µs** | -11.7% |
-| InjectToken | ~47 µs | **16.9 µs** | -64% |
-| AxiomEngine::new (cold start) | ~1 100 µs | **438 µs** | -60% |
+Original test (`docs/archive/Стихи 2025.md`), 200 rounds × 20 ticks, FileIngester + C1 bigrams.
 
-> TickForward is the engine's main loop iteration — process one time unit with
-> 50 tokens active across all 8 domains. 21 µs on a 4-core 2019 mobile chip.
+| Metric | Value |
+|--------|-------|
+| Chunks | 146 |
+| UCL commands/round | 5 689 (492 text + 5 197 C1 bigrams) |
+| Experience traces (stable) | **887** |
+| Match rate | **98.5%** |
+| Tension | 0 throughout |
 
-### Integration throughput (100 000 ticks, realistic load)
+Subsystem detection (dry-run): writing=73, mathematics=39, time=17, music=3, logic=3.
+mathematics=39 is not a typo — the poems contain structural mathematical thinking
+("while(true)", geometric imagery, formal patterns).
 
-| Config | Before | After | Throughput |
-|--------|--------|-------|-----------|
-| Empty engine | ~3.1 s | **2.16 s** | **46 400 tick/s** (+44%) |
-| 50 active tokens | ~3.0 s | **2.22 s** | **45 100 tick/s** (+36%) |
-| 50 tok + 100 experience traces | ~2.9 s | **2.26 s** | **44 200 tick/s** (+33%) |
-| 50 tok, all subsystems scheduled | ~3.6 s | **2.84 s** | **35 200 tick/s** (+27%) |
+*Note: previous run (before STORE-OPT-01/02) gave 971 traces. Dropped to 887 after
+`FatigueStore` and `InterpretationProfile.weights` were converted from HashMap to fixed arrays.
+Match rate unchanged at ≈98.5%. The weaker patterns get evicted slightly differently — quality preserved.*
 
-### Sustained stress (1 000 ticks × repeated, 60 s window)
+### Бхагавад-гита (Russian translation, 2.7 MB)
 
-| Config | Before | After | Throughput |
-|--------|--------|-------|-----------|
-| Realistic / 50 tokens | ~29 900 tick/s | **46 900 tick/s** | +57% |
-| Heavy / 200 tokens, max schedule | ~19 300 tick/s | **27 600 tick/s** | +43% |
+First run. 10 rounds × 5 ticks (curtailed — 35× more commands than poetry).
 
-### Semantic search (Experience resonance_search)
+| Metric | Value |
+|--------|-------|
+| Chunks | 1 326 |
+| UCL commands/round | 199 522 (1 326 text + 191 795 C1 bigrams) |
+| Experience traces (round 1) | **1 000** (buffer full immediately) |
+| Match rate | **98.3%** |
+| Tension | **193 121 ↔ 0** alternating every round |
 
-| Traces in memory | Before | After | Δ |
-|-----------------|--------|-------|---|
-| 100 | ~6.9 µs | **1.62 µs** | -77% |
-| 500 | ~28 µs | **6.97 µs** | -75% |
-| 1 000 | ~50 µs | **13.9 µs** | -72% |
-| 10 000 (stress) | ~21 µs | **16.2 µs** | -23% |
-| 50 000 (stress) | ~25 µs | **18.1 µs** | ~ |
+The tension oscillation is the most interesting result. Every round the Gita creates
+~193K dilemmas (≈146 per chunk), DREAM resolves all of them in 5 ticks, next round
+creates them again. The poetry produces zero tension. This is the DilemmaDetector
+reading cognitive conflict that is structurally embedded in the text:
+dharma vs duty, action vs inaction, time vs eternity.
 
-> Resonance search finds the best experiential match for an incoming token.
-> Fast even at 50K traces because of parallel search above 512-trace threshold.
+**Practical note:** 191K C1 bigrams/round makes multi-round runs impractical.
+For regular use, the Gita needs to be run without C1 bigrams or with a much lower
+injection rate. Still figuring out the right approach.
 
-### Core structures (64-byte aligned, repr(C))
+---
 
-| Structure | Time | Δ |
-|-----------|------|---|
+## Neural Integration — ReactivationDepth Model
+
+**Status: infrastructure complete, model untrained.**
+
+A 1D-CNN depth advisor is built and integrated. It reads ActivityTrace ring buffers,
+runs FFT over subsystem activation patterns, and predicts which octants need reactivation.
+
+```
+Architecture: Conv1D(9→32, k=3) → Conv1D(32→64, k=5) → GAP → Linear(64→32)
+              → Linear(32→8) [depth weights] + Linear(32→1)+Sigmoid [confidence]
+Input:        9 subsystems × 171 FFT features = 1 539 float32
+Parameters:   ~13K
+Inference:    pure Rust (rustfft + ndarray), zero alloc, 1ms timeout
+```
+
+**Current mode: Rule-based** (fallback). The neural path exists but has no trained weights.
+
+**What's needed to activate Neural mode:**
+1. ≥10K training examples in `obs_out/training_data.jsonl`
+   (written every 200 ticks during OBS runs — accumulating now)
+2. Python/torch distillation script: teacher (rule-based) → student weights
+3. Export to `models/reactivation_depth.bin` (bincode format, load_from_bin() ready)
+4. Wire in ConfidenceCalibrator (implemented, not connected — NEURAL-TD-03)
+
+**What the training data looks like:**
+```json
+{"tick": 200, "features": [0.12, -0.34, ...1539 floats...],
+ "reactivation_weights": [0.8, 0.1, 0.0, 0.9, 0.2, 0.0, 0.1, 0.0],
+ "teacher_confidence": 0.72, "meta": {"dominant_subsystem": 1, ...}}
+```
+
+The rule-based teacher outputs which octants are "shallow" and need reactivation.
+The neural student learns to predict this from FFT activity patterns.
+
+We don't know yet if this will work better than the rule-based advisor.
+We'll find out when we have enough data to train.
+
+---
+
+## Store Architecture (STORE-OPT-01/02, 2026-06-14)
+
+Two data structure refactors landed this session:
+
+**STORE-OPT-01:** `FatigueStore` and `InterpretationProfile.weights` converted from
+`HashMap<SubsystemId, _>` to fixed arrays `[_; 9]`. Bounded structures don't need
+hash lookups — O(1) index via `SubsystemId::index()`.
+
+**STORE-OPT-02:** `SutraDepthStore + InterpretationProfileStore + ModalityStore`
+merged into a single `SutraStore` with `HashMap<u32, SutraRecord>`. Three lookups
+by sutra_id became one.
+
+**What's planned next (DEFERRED):**
+
+- **STORE-OPT-03:** SoA inside FatigueStore — `[SubsystemFatigue{load,debt};9]` → two
+  separate `[f32;9]` arrays. `apply_to_weights` then reads only 36 bytes instead of 72.
+
+- **STORE-OPT-04:** SoA column layout for SutraStore weights — instead of
+  `HashMap<u32, SutraRecord{weights:[u8;9]}>`, keep per-subsystem columns `Vec<u8>`.
+  `dominant_primary()` becomes a SIMD scan. Worth doing before the store grows to
+  thousands of entries, not after.
+
+---
+
+## Benchmarks
+
+`cargo bench -p axiom-bench`, Criterion 0.5, median values, v14 (2026-06-13).
+
+### Hot path
+
+| Operation | Time | vs baseline |
+|-----------|------|------------|
+| TickForward / 50 tokens | **21.4 µs** | -11.7% |
+| InjectToken | **16.9 µs** | -63% |
+| AxiomEngine::new | **438 µs** | -59% |
+| resonance_search / 1K traces | **13.9 µs** | -72% |
 | Token::new | **17.8 ns** | -75% |
-| Token copy (Copy trait) | **24.6 ns** | -69% |
-| Event::new | **19.3 ns** | -72% |
-| Connection::default | **16.5 ns** | -76% |
 
-> Token, Connection, Event are all exactly 64 bytes — one cache line each.
-> Numbers dropped a lot vs stored baseline because the stored baseline was old.
+### Integration throughput (100 000 ticks)
 
-### Over-Domain Layer (runs every tick, reads state, emits UCL commands)
+| Config | Throughput |
+|--------|-----------|
+| Empty engine | **46 400 tick/s** |
+| 50 tokens | **45 100 tick/s** |
+| 50 tok + 100 traces | **44 200 tick/s** |
+| 50 tok, all subsystems scheduled | **35 200 tick/s** |
 
-| Scenario | Before | After | Δ |
-|----------|--------|-------|---|
-| FrameWeaver disabled (overhead only) | ~32 µs | **21.9 µs** | -32% |
-| FrameWeaver + 5 MAYA patterns | ~42 µs | **27.4 µs** | -34% |
-| FrameWeaver + 20 MAYA patterns | ~69 µs | **46.8 µs** | -32% |
+### Sustained stress
 
-### Spatial index (SpatialHashGrid)
-
-| Tokens | After | Δ |
-|--------|-------|---|
-| rebuild / 10 000 | 60.4 µs | -23% |
-| rebuild / 1 000 000 | **7.93 ms** | -22% |
-| find_neighbors / 1 000 tokens | 1.33 µs | ~ |
-
-### Notable regressions (under observation)
-
-| Benchmark | Δ | Comment |
-|-----------|---|---------|
-| domain_detail_snapshot / 10tok+50conn | +46% | Likely measurement noise — same bench at 50tok+250conn improved -54% |
-| inject_loaded / after 1000 ticks + 200 tok | +26% | Warmed-up state with dense membrane transforms |
-| Shell::reconcile_batch / 10 items | +9% | Within noise threshold |
+```
+realistic_engine_50tok: 46 900 tick/s  (+57% vs baseline)
+```
 
 ---
 
 ## Test suite
 
 ```
-cargo test --workspace --features telegram,opensearch,serde,adapters
-→ 1 779 tests, 0 failed
+cargo test --workspace --all-features
+→ 1 816 tests, 0 failed  (2026-06-14)
 ```
 
 ---
 
-## What "the cleanup" was
+## What we don't know yet
 
-1. **Coordinate system:** positions `[i16;3]` used to encode both proximity AND semantic
-   meaning (octant = which axis is dominant). Now positions carry proximity only.
-   Semantic nature comes from token fields (mass/valence/temperature) and origin domain.
-
-2. **Dead gravity removed:** ~1 200 lines of global `apply_gravity_batch` pulling every
-   token toward origin `(0,0,0)`. This was causing token collapse and incorrect octant
-   classification. Removed entirely.
-
-3. **DREAM interval:** was firing on a fixed timer even in production. Changed to
-   fire only on idle state. Production runs no longer waste cycles on unsolicited DREAM.
-
-4. **Anchor coverage:** subsystems `abstractions` and `morality` had missing/wrong tags,
-   causing 0% detection. Fixed anchor YAML + tag routing.
-
-5. **Coherence threshold tightened:** `min_coherence` raised from 153→200 (out of 255),
-   making the engine more demanding about domain agreement before settling on a result.
+- Real TextPerceptor accuracy on diverse wild text (beyond the 15 texts we have)
+- Whether the neural depth advisor will outperform rule-based once trained
+- How the system behaves with thousands of Frame-anchors (SoA work is prep for this)
+- The Gita tension phenomenon: is 193K dilemmas/round a feature or something to manage
 
 ---
 
-*All numbers from a single developer machine. Reproducible: `cargo bench -p axiom-bench`.*
-*OBS reproducible: `cargo run --release -p axiom-observe`.*
+*Reproducible: `cargo bench -p axiom-bench` · `cargo run --release -p axiom-observe`*
+*OBS Real: `./target/release/axiom-observe config/obs/corpus_real.yaml obs_out config/anchors`*
