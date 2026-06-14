@@ -31,3 +31,9 @@ texts_dir:
 
   - path: ../../corpora/morality
     subsystem: morality
+
+  # Органические тексты — без привязки к конкретной подсистеме.
+  # Добавляй .md или .txt файлы сюда и они автоматически попадут в OBS Real прогон.
+  - path: ../../corpora/texts
+    inject_every: 500
+    inject_count: 100

@@ -225,6 +225,12 @@ impl LabHandle {
                 "showcase/obs_out".to_string(),
                 "config/anchors".to_string(),
             ]),
+            "obs_real" => Some(vec![
+                format!("{root}/target/release/axiom-observe"),
+                "config/obs/corpus_real.yaml".to_string(),
+                "obs_out".to_string(),
+                "config/anchors".to_string(),
+            ]),
             "bench_hot" => Some(vec![
                 "cargo".to_string(),
                 "bench".to_string(),

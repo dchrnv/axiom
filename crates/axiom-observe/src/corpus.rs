@@ -130,7 +130,10 @@ fn load_txt_dir(
     let mut paths: Vec<_> = std::fs::read_dir(dir)?
         .filter_map(|e| e.ok())
         .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("txt"))
+        .filter(|p| matches!(
+            p.extension().and_then(|e| e.to_str()),
+            Some("txt") | Some("md")
+        ))
         .collect();
     paths.sort(); // детерминированный порядок
 
