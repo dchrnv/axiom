@@ -136,3 +136,18 @@
 
 TickForward горячий путь = 24.8 µs. После подключения нейронки НЕЛЬЗЯ его поднять.
 Проверять через `cargo bench -p axiom-bench --bench engine_bench`.
+
+---
+
+## axiom-neural — статус накопления training_data (2026-06-14)
+
+OBS Runner пишет `obs_out/training_data.jsonl` каждые 200 тиков.
+Формат: FFT features[1539] + teacher reactivation_weights[8] + meta.
+
+После сессии 2026-06-14 проведены прогоны:
+- corpus_real.yaml (300K тиков, 17 записей, 4 шарда)
+- ingest_gita_test (10 раундов × 5 тиков)
+
+Для NEURAL-TD-01 нужно ≥10K примеров. Следующий шаг: длинный OBS-прогон
+на реальном корпусе для накопления → затем Python/torch дистилляция.
+

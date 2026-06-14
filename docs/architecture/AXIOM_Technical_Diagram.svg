@@ -265,8 +265,7 @@
 <g font-family="-apple-system,system-ui,sans-serif"><text x="1180" y="688" font-size="13" font-weight="700" fill="#5E8055">⑤ ХРАНИЛИЩА · axiom-experience (данные вне Token 64B)</text></g>
 <g filter="url(#s)" font-size="10.5">
   <rect x="1180" y="700" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1196" y="725" fill="#2C2C30">AxialStore ●</text>
-  <rect x="1372" y="700" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1388" y="725" fill="#2C2C30">SutraDepthStore ●</text>
-  <rect x="1564" y="700" width="216" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1580" y="725" fill="#2C2C30">InterpretationProfileStore ●</text>
+  <rect x="1372" y="700" width="396" height="40" rx="7" fill="#D6E8D4" stroke="#5E8055" stroke-width="1.8"/><text x="1388" y="725" fill="#2C2C30">SutraStore (depth+profile+modality) ●</text>
 
   <rect x="1180" y="748" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1196" y="773" fill="#2C2C30">EmergentPrimStore ●</text>
   <rect x="1372" y="748" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1388" y="773" fill="#2C2C30">FrameCompositionStore ●</text>
@@ -276,7 +275,7 @@
   <rect x="1372" y="796" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1388" y="821" fill="#2C2C30">FatigueStore ●</text>
   <rect x="1564" y="796" width="216" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1580" y="821" fill="#2C2C30">SubsystemCandidateStore ●</text>
 
-  <rect x="1180" y="844" width="180" height="40" rx="7" fill="#E9F0E7" stroke="#7D9D7D" stroke-width="1.4"/><text x="1196" y="869" fill="#2C2C30">ModalityStore ●</text>
+  <rect x="1180" y="844" width="180" height="40" rx="7" fill="#EFF3EE" stroke="#A6BFA0" stroke-width="1.3" stroke-dasharray="4 3"/><text x="1196" y="869" fill="#8A8A90">ModalityStore → SutraStore</text>
   <rect x="1372" y="844" width="180" height="40" rx="7" fill="#EFF3EE" stroke="#A6BFA0" stroke-width="1.3" stroke-dasharray="4 3"/><text x="1388" y="869" fill="#5E5E64">wisdom_store ◇</text>
   <rect x="1564" y="844" width="216" height="40" rx="7" fill="#EFEEE8" stroke="#B8B4A8" stroke-width="1.3"/><text x="1580" y="869" fill="#2C2C30">Octant·SubsystemId·Level ●</text>
 </g>

@@ -1,6 +1,6 @@
 # Axiom Development Guide
 
-**Версия:** 3.7  
+**Версия:** 3.8  
 **Дата:** 2026-06-14
 
 ---
@@ -55,8 +55,23 @@ Axiom/
 │   ├── charsets/          # ru_en_base.yaml (107 графем для Crystal C0)
 │   └── presets/           # Пресеты DomainConfig
 ├── seeds/
-│   └── crystal_c0.yaml    # 107 C0 графемных якорей, origin=[26500,26500,26500]
-│   crystal_region.yaml    # Конфиг региона кристалла (в config/)
+│   ├── crystal_c0.yaml         # 107 C0 графемных якорей, origin=[26500,26500,26500]
+│   ├── all_subsystems_c1.yaml  # Объединённый C1 seed всех подсистем (30 якорей)
+│   ├── writing_c1.yaml         # C1 seed: writing (3 якоря)
+│   ├── mathematics_c1.yaml     # C1 seed: mathematics (7 якорей)
+│   ├── logic_c1.yaml           # C1 seed: logic (7 якорей)
+│   ├── time_c1.yaml            # C1 seed: time (7 якорей)
+│   ├── values_c1.yaml          # C1 seed: values (7 якорей)
+│   └── morality_c1.yaml        # C1 seed: morality (8 якорей)
+├── corpora/                # Реальные тексты для OBS прогонов
+│   ├── writing/            # 3 .txt: chekhov_style, essay_rhetoric, narrative_structure
+│   ├── mathematics/        # 3 .txt: analysis, algebra, combinatorics
+│   ├── logic/              # 2 .txt: deduction, argumentation
+│   ├── time/               # 2 .txt: chronology, duration
+│   ├── values/             # 2 .txt: utilitarian, axiology
+│   ├── morality/           # 3 .txt: haidt_foundations, moral_dilemma, deontology
+│   └── texts/              # Органические тексты (Бхагавад_гита.md, Стихи_2025.md)
+│   crystal_region.yaml     # Конфиг региона кристалла (в config/)
 ├── docs/
 │   ├── spec/              # Спецификации (канон)
 │   │   └── Weaver/        # Over-Domain Layer, FrameWeaver
@@ -129,7 +144,7 @@ Axiom/
 
 ```bash
 # Сборка и тесты
-cargo test --workspace          # 1797 тестов (all features: --features telegram,opensearch,serde,adapters)
+cargo test --workspace          # 1816 тестов (all features: --features telegram,opensearch,serde,adapters)
 cargo build --release
 
 # Запуск одной командой
