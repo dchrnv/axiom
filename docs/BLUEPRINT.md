@@ -1,8 +1,8 @@
 # AXIOM — Technical Blueprint
 
 **Назначение:** Плотный технический контекст для AI-ассистента. Не документация для людей.  
-**Обновлено:** 2026-06-13  
-**Тесты:** 1797 (all features), TEST-TD-01 (DEFERRED)
+**Обновлено:** 2026-06-14  
+**Тесты:** 1807 (all features), TEST-TD-01 (DEFERRED)
 
 ---
 
@@ -17,10 +17,20 @@ axiom-genome     — Genome (конституция, frozen в Arc после bo
                    MembraneProfile {mass_in,valence_in,temp_in,blend_factor?};
                    membrane_profiles: HashMap<u16,MembraneProfile> (8 доменов 101–108);
                    membrane_blend_factor: f32 = 0.7 (глобальный)
-axiom-experience — AxialStore, SutraDepthStore, InterpretationProfileStore, EmergentPrimitiveStore;
-                   ModalityStore (sutra_id→Modality; Text/Vision/Internal);
-                   FatigueStore + SubsystemFatigue (V7-B2);
+axiom-experience — AxialStore,
+                   SutraStore (STORE-OPT-02): HashMap<u32, SutraRecord>
+                     SutraRecord { depth: Option<SutraDepthEntry>, profile: Option<InterpretationProfile>,
+                                   modality: Modality (Text/Vision/Internal) }
+                     API: depth(id)/depth_mut/depth_or_create/register_primitive/apply_evidence/
+                          record_reactivations/apply_global_decay/set_promoted_depth/avg_depths();
+                          profile(id)/profile_mut/insert_profile/remove_profile/profile_len/
+                          dominant_primary()/dominant_primary_as_u8()/frames_with_primary();
+                          modality(id)/set_modality/retain_modality_known();
+                   EmergentPrimitiveStore;
+                   FatigueStore + SubsystemFatigue (V7-B2):
+                     [SubsystemFatigue; 9] (STORE-OPT-01), apply_to_weights(&mut [u8;9]);
                    Octant (8 вариантов), SubsystemId (+Morality=7/Abstractions=8/Dilemmas=9),
+                     SubsystemId::index()->usize, ALL_SUBSYSTEMS:[SubsystemId;9];
                    EvaluationLevel (8 уровней);
                    MetaSubsystemId (0x1001–0x1007), MetaActivation, MetaStore (CR-V6 Фаза C)
 axiom-frontier   — CausalFrontier V2.0, Storm Control, BatchToken/BatchConnection

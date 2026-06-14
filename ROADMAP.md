@@ -1,6 +1,6 @@
 # Axiom Roadmap
 
-**Версия:** 82.0
+**Версия:** 83.0
 **Дата:** 2026-06-14
 
 ---
@@ -17,28 +17,18 @@ axiom-corpus  axiom-neural  axiom-seed              ↑
                                                axiom-broadcasting
 ```
 
-**1797 тестов (all features), TEST-TD-01 (DEFERRED).**
+**1807 тестов (all features), TEST-TD-01 (DEFERRED).**
 
 ---
 
 ## Следующие задачи
 
-### STORE-OPT-01 — HashMap→массив для bounded-хранилищ (активная задача)
+Нет активного плана. STORE-OPT-01/02 завершены (2026-06-14).
 
-**Где:** `crates/axiom-experience/src/`
-
-- `SubsystemId::index() -> usize` + `ALL_SUBSYSTEMS: [SubsystemId; 9]` в `types.rs` — фундамент для всего
-- `FatigueStore`: `HashMap<SubsystemId, SubsystemFatigue>` → `[SubsystemFatigue; 9]`
-- `InterpretationProfile.weights`: `HashMap<SubsystemId, u8>` → `[u8; 9]`
-- `MetaStore`: `HashMap<MetaSubsystemId, MetaActivation>` → `[Option<MetaActivation>; 7]`
-- Обновить `FatigueStore::apply_to_weights` сигнатуру под новый тип weights
-- Custom MetaSubsystemId (0x1100+) → DEFERRED (STORE-TD-01)
-
-### STORE-OPT-02 — per-sutra консолидация (после OPT-01)
-
-Объединить AxialStore + SutraDepthStore + InterpretationProfileStore +
-ModalityStore + shell_registry в один `HashMap<u32, SutraRecord>`.
-Один lookup вместо пяти, лучшая cache locality.
+Варианты на выбор:
+- **CORPUS-TD-01** — реальный текстовый корпус (разблокирует нейронку + OBS-MON)
+- **NEURAL-TD-02** — маленький (~1 час): мисматч формата training(3024) vs INPUT_SIZE(1539)
+- **INJECT-TD-01** — seed library + injection tool (после CORPUS-TD-01)
 
 ---
 
