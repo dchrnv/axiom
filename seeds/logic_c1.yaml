@@ -1,0 +1,26 @@
+subsystem: logic
+level: C1
+description: "Базовые структуры логики — утверждение, импликация, квантор, доказательство"
+
+tokens:
+  - anchor: logic_statement
+    mass: 120
+    temperature: 200
+  - anchor: logic_implication
+    mass: 115
+    temperature: 195
+  - anchor: logic_negation
+    mass: 110
+    temperature: 190
+  - anchor: logic_quantifier
+    mass: 110
+    temperature: 190
+  - anchor: logic_rule
+    mass: 105
+    temperature: 185
+  - anchor: logic_proof
+    mass: 100
+    temperature: 180
+  - anchor: logic_paradox
+    mass: 85
+    temperature: 165

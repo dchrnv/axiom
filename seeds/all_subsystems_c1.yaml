@@ -1,0 +1,99 @@
+# Объединённый seed для всех подсистем C1.
+# Инжектируется перед OBS Real прогоном.
+subsystem: all
+level: C1
+description: "Все подсистемы C1: writing + mathematics + logic + time + values + morality"
+
+tokens:
+  # Writing
+  - anchor: writing_metaphor
+    mass: 110
+    temperature: 190
+  - anchor: writing_style
+    mass: 100
+    temperature: 180
+  - anchor: writing_narrative
+    mass: 105
+    temperature: 185
+
+  # Mathematics
+  - anchor: math_element
+    mass: 110
+    temperature: 190
+  - anchor: math_function
+    mass: 105
+    temperature: 185
+  - anchor: math_relation
+    mass: 100
+    temperature: 180
+  - anchor: math_operation
+    mass: 100
+    temperature: 180
+  - anchor: math_limit
+    mass: 95
+    temperature: 175
+
+  # Logic
+  - anchor: logic_statement
+    mass: 110
+    temperature: 190
+  - anchor: logic_implication
+    mass: 105
+    temperature: 185
+  - anchor: logic_rule
+    mass: 100
+    temperature: 180
+  - anchor: logic_proof
+    mass: 100
+    temperature: 180
+
+  # Time
+  - anchor: time_before
+    mass: 110
+    temperature: 190
+  - anchor: time_after
+    mass: 110
+    temperature: 190
+  - anchor: time_duration
+    mass: 100
+    temperature: 180
+  - anchor: time_irreversible
+    mass: 95
+    temperature: 175
+
+  # Values
+  - anchor: val_beneficial
+    mass: 110
+    temperature: 190
+  - anchor: val_harmful
+    mass: 110
+    temperature: 190
+  - anchor: val_just
+    mass: 105
+    temperature: 185
+  - anchor: val_true
+    mass: 100
+    temperature: 180
+  - anchor: val_forbidden
+    mass: 100
+    temperature: 180
+
+  # Morality
+  - anchor: moral_care
+    mass: 110
+    temperature: 190
+  - anchor: moral_harm
+    mass: 110
+    temperature: 190
+  - anchor: moral_fair
+    mass: 105
+    temperature: 185
+  - anchor: moral_loyalty
+    mass: 100
+    temperature: 180
+  - anchor: moral_purity
+    mass: 95
+    temperature: 175
+  - anchor: moral_desecration
+    mass: 95
+    temperature: 175

@@ -1,0 +1,26 @@
+subsystem: time
+level: C1
+description: "Темпоральные отношения — до/после, длительность, периодичность, горизонт"
+
+tokens:
+  - anchor: time_before
+    mass: 120
+    temperature: 200
+  - anchor: time_after
+    mass: 120
+    temperature: 200
+  - anchor: time_simultaneous
+    mass: 110
+    temperature: 190
+  - anchor: time_duration
+    mass: 110
+    temperature: 190
+  - anchor: time_periodic
+    mass: 100
+    temperature: 180
+  - anchor: time_irreversible
+    mass: 100
+    temperature: 180
+  - anchor: time_horizon
+    mass: 90
+    temperature: 170

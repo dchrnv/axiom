@@ -7,6 +7,8 @@
 #
 # Добавление текстов: положить .txt файл в corpora/<subsystem>/ — подхватится автоматически.
 
+seed_file: ../../seeds/all_subsystems_c1.yaml
+
 ticks_total: 300000
 snapshot_every: 3000
 shards: 4

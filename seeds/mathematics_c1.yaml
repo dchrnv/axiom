@@ -1,0 +1,26 @@
+subsystem: mathematics
+level: C1
+description: "Базовые структуры математики — элементы, операции, функции, предел"
+
+tokens:
+  - anchor: math_element
+    mass: 120
+    temperature: 200
+  - anchor: math_function
+    mass: 115
+    temperature: 195
+  - anchor: math_relation
+    mass: 110
+    temperature: 190
+  - anchor: math_operation
+    mass: 110
+    temperature: 190
+  - anchor: math_limit
+    mass: 100
+    temperature: 180
+  - anchor: math_group
+    mass: 95
+    temperature: 175
+  - anchor: math_fractal
+    mass: 85
+    temperature: 165
