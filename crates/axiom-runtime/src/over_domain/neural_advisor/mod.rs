@@ -232,7 +232,10 @@ impl NeuralAdvisor {
         // ─── SubsystemAttributionAdvisor ─────────────────────────────────────
         if let Some(advisor) = &self.registry.subsystem {
             let energy_weights: Vec<(axiom_experience::SubsystemId, u8)> = profile
-                .map(|p| p.weights.iter().map(|(&s, &w)| (s, w)).collect())
+                .map(|p| axiom_experience::ALL_SUBSYSTEMS.iter()
+                    .enumerate()
+                    .filter_map(|(i, &s)| if p.weights[i] > 0 { Some((s, p.weights[i])) } else { None })
+                    .collect())
                 .unwrap_or_default();
             let input = traits::SubsystemAdvisorInput {
                 sutra_id,

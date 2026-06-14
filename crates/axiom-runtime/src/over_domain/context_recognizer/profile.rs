@@ -8,32 +8,32 @@ use axiom_experience::{
     ContextSnapshot, FrameComposition, InterpretationProfile, InterpretationProfileStore, Octant,
     SubsystemId,
 };
-use std::collections::HashMap;
 
 /// Создать или обновить InterpretationProfile для Frame-анкера.
 pub fn upsert_profile(
     store: &mut InterpretationProfileStore,
     frame_anchor_id: u32,
-    weights: HashMap<SubsystemId, u8>,
+    weights: [u8; 9],
     primary: SubsystemId,
     primary_octant: Octant,
     composition: FrameComposition,
     context: ContextSnapshot,
 ) {
+    use axiom_experience::ALL_SUBSYSTEMS;
     if let Some(profile) = store.get_mut(frame_anchor_id) {
-        for (&subsystem, &weight) in &weights {
-            profile.update_weight(subsystem, weight, context.event_id);
+        for (i, &w) in weights.iter().enumerate() {
+            if w > 0 {
+                profile.update_weight(ALL_SUBSYSTEMS[i], w, context.event_id);
+            }
         }
     } else {
         let mut profile = InterpretationProfile::new(
-            frame_anchor_id,
-            primary,
-            primary_octant,
-            composition,
-            context.clone(),
+            frame_anchor_id, primary, primary_octant, composition, context.clone(),
         );
-        for (&subsystem, &weight) in &weights {
-            profile.update_weight(subsystem, weight, context.event_id);
+        for (i, &w) in weights.iter().enumerate() {
+            if w > 0 {
+                profile.update_weight(ALL_SUBSYSTEMS[i], w, context.event_id);
+            }
         }
         store.insert(profile);
     }
@@ -60,19 +60,20 @@ mod tests {
         build_snapshot(SubsystemId::Writing, Octant::CreativeAffirmation, event_id)
     }
 
+    fn weights_with(subsystem: SubsystemId, w: u8) -> [u8; 9] {
+        let mut arr = [0u8; 9];
+        if let Some(i) = subsystem.index() { arr[i] = w; }
+        arr
+    }
+
     #[test]
     fn test_upsert_creates_new_profile() {
         let mut store = InterpretationProfileStore::new();
-        let mut weights = HashMap::new();
-        weights.insert(SubsystemId::Writing, 200u8);
         upsert_profile(
-            &mut store,
-            1,
-            weights,
-            SubsystemId::Writing,
-            Octant::CreativeAffirmation,
-            FrameComposition::C1Atom,
-            ctx(1),
+            &mut store, 1,
+            weights_with(SubsystemId::Writing, 200),
+            SubsystemId::Writing, Octant::CreativeAffirmation,
+            FrameComposition::C1Atom, ctx(1),
         );
         assert_eq!(store.len(), 1);
         let p = store.get(1).unwrap();
@@ -82,30 +83,18 @@ mod tests {
     #[test]
     fn test_upsert_updates_existing_profile() {
         let mut store = InterpretationProfileStore::new();
-        let mut weights = HashMap::new();
-        weights.insert(SubsystemId::Writing, 200u8);
         upsert_profile(
-            &mut store,
-            1,
-            weights,
-            SubsystemId::Writing,
-            Octant::CreativeAffirmation,
-            FrameComposition::C1Atom,
-            ctx(1),
+            &mut store, 1,
+            weights_with(SubsystemId::Writing, 200),
+            SubsystemId::Writing, Octant::CreativeAffirmation,
+            FrameComposition::C1Atom, ctx(1),
         );
-        // Now update with Mathematics taking over
-        let mut weights2 = HashMap::new();
-        weights2.insert(SubsystemId::Mathematics, 240u8);
         upsert_profile(
-            &mut store,
-            1,
-            weights2,
-            SubsystemId::Mathematics,
-            Octant::HeroicFatal,
-            FrameComposition::C1Atom,
-            ctx(2),
+            &mut store, 1,
+            weights_with(SubsystemId::Mathematics, 240),
+            SubsystemId::Mathematics, Octant::HeroicFatal,
+            FrameComposition::C1Atom, ctx(2),
         );
-        // Store should still have 1 profile (updated)
         assert_eq!(store.len(), 1);
     }
 

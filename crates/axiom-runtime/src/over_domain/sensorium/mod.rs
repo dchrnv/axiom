@@ -284,7 +284,7 @@ fn collect_state(view: &SensoriumView<'_>, state: &mut SensoriumState) {
 
     // Активные подсистемы через FatigueStore (activation_load > 0 → подсистема была активна).
     let fatigue_store = view.context_recognizer.fatigue_store();
-    for (&sid, fatigue) in fatigue_store.iter() {
+    for (sid, fatigue) in fatigue_store.iter() {
         let load = fatigue.activation_load;
         if load > 0.1 {
             // Масштабируем load (0..10) в energy (0..255).

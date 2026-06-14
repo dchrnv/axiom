@@ -94,19 +94,22 @@ pub fn dominant_subsystem_confident(energies: &[SubsystemEnergy]) -> SubsystemId
         .unwrap_or(SubsystemId::Unknown)
 }
 
-/// Конвертировать энергии в веса 0..255.
-pub fn energies_to_weights(energies: &[SubsystemEnergy]) -> HashMap<SubsystemId, u8> {
+/// Конвертировать энергии в веса [u8; 9].
+///
+/// STORE-OPT-01: возвращает фиксированный массив вместо HashMap.
+/// Индекс = SubsystemId::index(). Unknown пропускается.
+pub fn energies_to_weights(energies: &[SubsystemEnergy]) -> [u8; 9] {
     let total: f32 = energies.iter().map(|e| e.energy).sum();
     if total <= 0.0 {
-        return HashMap::new();
+        return [0u8; 9];
     }
-    energies
-        .iter()
-        .map(|e| {
-            let w = ((e.energy / total) * 255.0).min(255.0) as u8;
-            (e.subsystem, w)
-        })
-        .collect()
+    let mut weights = [0u8; 9];
+    for e in energies {
+        if let Some(idx) = e.subsystem.index() {
+            weights[idx] = ((e.energy / total) * 255.0).min(255.0) as u8;
+        }
+    }
+    weights
 }
 
 /// Shell-boost factor: shell similarity can amplify distance-based energy by up to this fraction.
@@ -292,7 +295,9 @@ mod tests {
 
     #[test]
     fn test_energies_to_weights_empty() {
-        assert!(energies_to_weights(&[]).is_empty());
+        // [u8; 9] с нулями — все веса 0 при пустом вводе
+        let w = energies_to_weights(&[]);
+        assert!(w.iter().all(|&v| v == 0), "пустой ввод → все веса 0");
     }
 
     #[test]
@@ -302,7 +307,7 @@ mod tests {
             SubsystemEnergy { subsystem: SubsystemId::Mathematics, energy: 100.0, contributing_tokens: 1 },
         ];
         let weights = energies_to_weights(&energies);
-        let sum: u32 = weights.values().map(|&w| w as u32).sum();
+        let sum: u32 = weights.iter().map(|&w| w as u32).sum();
         // Both should be ~127-128, sum ~254-256 range
         assert!(sum >= 254 && sum <= 256);
     }

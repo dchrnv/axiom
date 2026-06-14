@@ -189,19 +189,51 @@ pub enum SubsystemId {
     Unknown,
 }
 
+/// Все реальные подсистемы в порядке, совпадающем с SubsystemId::index().
+/// Unknown не входит — это sentinel, не реальная подсистема.
+pub const ALL_SUBSYSTEMS: [SubsystemId; 9] = [
+    SubsystemId::Writing,
+    SubsystemId::Mathematics,
+    SubsystemId::Music,
+    SubsystemId::Time,
+    SubsystemId::Logic,
+    SubsystemId::Values,
+    SubsystemId::Morality,
+    SubsystemId::Abstractions,
+    SubsystemId::Dilemmas,
+];
+
 impl SubsystemId {
+    /// Индекс подсистемы в массивах фиксированного размера [T; 9].
+    /// None для Unknown — не хранится в массивах.
+    #[inline]
+    pub fn index(self) -> Option<usize> {
+        match self {
+            SubsystemId::Writing      => Some(0),
+            SubsystemId::Mathematics  => Some(1),
+            SubsystemId::Music        => Some(2),
+            SubsystemId::Time         => Some(3),
+            SubsystemId::Logic        => Some(4),
+            SubsystemId::Values       => Some(5),
+            SubsystemId::Morality     => Some(6),
+            SubsystemId::Abstractions => Some(7),
+            SubsystemId::Dilemmas     => Some(8),
+            SubsystemId::Unknown      => None,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
-            SubsystemId::Writing => "writing",
-            SubsystemId::Mathematics => "mathematics",
-            SubsystemId::Music => "music",
-            SubsystemId::Time => "time",
-            SubsystemId::Logic => "logic",
-            SubsystemId::Values => "values",
-            SubsystemId::Morality => "morality",
+            SubsystemId::Writing      => "writing",
+            SubsystemId::Mathematics  => "mathematics",
+            SubsystemId::Music        => "music",
+            SubsystemId::Time         => "time",
+            SubsystemId::Logic        => "logic",
+            SubsystemId::Values       => "values",
+            SubsystemId::Morality     => "morality",
             SubsystemId::Abstractions => "abstractions",
-            SubsystemId::Dilemmas => "dilemmas",
-            SubsystemId::Unknown => "unknown",
+            SubsystemId::Dilemmas     => "dilemmas",
+            SubsystemId::Unknown      => "unknown",
         }
     }
 }

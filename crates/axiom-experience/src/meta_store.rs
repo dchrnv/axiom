@@ -3,27 +3,37 @@
 //
 // MetaSubsystemId + MetaStore — мета-режимы второго порядка (CR-V6 Фаза C).
 //
-// Источник: ContextRecognizer_Roadmap_V6_V9.md §1.3
-
-use std::collections::HashMap;
+// STORE-OPT-01: HashMap<MetaSubsystemId, MetaActivation> → [Option<MetaActivation>; 7].
+// Стандартные мета-ID 0x1001–0x1007, индекс = id.0 - 0x1001.
+// Custom IDs (0x1100+) → STORE-TD-01 в DEFERRED.
 
 /// Идентификатор мета-подсистемы (режима второго порядка).
-///
-/// Диапазон 0x1001–0x1007 зарезервирован для стандартных мета-режимов.
-/// Пользовательские мета-режимы: 0x1100+.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MetaSubsystemId(pub u16);
 
-pub const META_ANALYSIS: MetaSubsystemId = MetaSubsystemId(0x1001);
-pub const META_SYNTHESIS: MetaSubsystemId = MetaSubsystemId(0x1002);
-pub const META_REFLECTION: MetaSubsystemId = MetaSubsystemId(0x1003);
-pub const META_PERCEPTION: MetaSubsystemId = MetaSubsystemId(0x1004);
-pub const META_RECALL: MetaSubsystemId = MetaSubsystemId(0x1005);
+pub const META_ANALYSIS:    MetaSubsystemId = MetaSubsystemId(0x1001);
+pub const META_SYNTHESIS:   MetaSubsystemId = MetaSubsystemId(0x1002);
+pub const META_REFLECTION:  MetaSubsystemId = MetaSubsystemId(0x1003);
+pub const META_PERCEPTION:  MetaSubsystemId = MetaSubsystemId(0x1004);
+pub const META_RECALL:      MetaSubsystemId = MetaSubsystemId(0x1005);
 pub const META_IMAGINATION: MetaSubsystemId = MetaSubsystemId(0x1006);
-pub const META_DIALOGUE: MetaSubsystemId = MetaSubsystemId(0x1007);
+pub const META_DIALOGUE:    MetaSubsystemId = MetaSubsystemId(0x1007);
+
+/// Все стандартные мета-ID в порядке индекса.
+const ALL_META: [MetaSubsystemId; 7] = [
+    META_ANALYSIS, META_SYNTHESIS, META_REFLECTION, META_PERCEPTION,
+    META_RECALL, META_IMAGINATION, META_DIALOGUE,
+];
 
 impl MetaSubsystemId {
+    /// Индекс в массиве [T; 7]. None для нестандартных ID (0x1100+).
+    #[inline]
+    pub fn index(self) -> Option<usize> {
+        let v = self.0;
+        if v >= 0x1001 && v <= 0x1007 { Some((v - 0x1001) as usize) } else { None }
+    }
+
     pub fn name(self) -> &'static str {
         match self.0 {
             0x1001 => "meta_analysis",
@@ -42,18 +52,17 @@ impl MetaSubsystemId {
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MetaActivation {
-    /// Степень уверенности совпадения паттерна (0.0..1.0).
     pub confidence: f32,
-    /// event_id последнего матча.
     pub last_matched_event: u64,
 }
 
 /// Хранилище активных мета-подсистем.
 ///
-/// Хранится в ContextRecognizer. Переносится в axiom-experience — V7 (tech debt).
+/// STORE-OPT-01: [Option<MetaActivation>; 7] вместо HashMap.
+/// Custom IDs (0x1100+) — STORE-TD-01 в DEFERRED.
 #[derive(Debug, Default)]
 pub struct MetaStore {
-    store: HashMap<MetaSubsystemId, MetaActivation>,
+    store: [Option<MetaActivation>; 7],
 }
 
 impl MetaStore {
@@ -63,34 +72,39 @@ impl MetaStore {
 
     /// Активировать или обновить мета-подсистему.
     pub fn activate(&mut self, meta_id: MetaSubsystemId, confidence: f32, event_id: u64) {
-        self.store.insert(meta_id, MetaActivation { confidence, last_matched_event: event_id });
+        if let Some(idx) = meta_id.index() {
+            self.store[idx] = Some(MetaActivation { confidence, last_matched_event: event_id });
+        }
+        // Custom IDs (0x1100+) пропускаются — STORE-TD-01
     }
 
-    /// Получить текущую активацию (None если не активна).
+    /// Получить текущую активацию.
     pub fn get(&self, meta_id: MetaSubsystemId) -> Option<&MetaActivation> {
-        self.store.get(&meta_id)
+        meta_id.index().and_then(|i| self.store[i].as_ref())
     }
 
     /// Число активных мета-подсистем.
     pub fn len(&self) -> usize {
-        self.store.len()
+        self.store.iter().filter(|s| s.is_some()).count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.store.is_empty()
+        self.store.iter().all(|s| s.is_none())
     }
 
-    /// Итератор по всем активным записям.
+    /// Итератор по активным записям.
     pub fn iter(&self) -> impl Iterator<Item = (&MetaSubsystemId, &MetaActivation)> {
-        self.store.iter()
+        ALL_META.iter().enumerate().filter_map(|(i, id)| {
+            self.store[i].as_ref().map(|a| (id, a))
+        })
     }
 
     /// Наиболее уверенная активная мета-подсистема.
     pub fn dominant(&self) -> Option<MetaSubsystemId> {
-        self.store
-            .iter()
-            .max_by(|a, b| a.1.confidence.partial_cmp(&b.1.confidence).unwrap())
-            .map(|(id, _)| *id)
+        ALL_META.iter().enumerate()
+            .filter_map(|(i, &id)| self.store[i].as_ref().map(|a| (id, a.confidence)))
+            .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
+            .map(|(id, _)| id)
     }
 }
 
@@ -104,6 +118,13 @@ mod tests {
         assert_eq!(META_SYNTHESIS.name(), "meta_synthesis");
         assert_eq!(META_REFLECTION.name(), "meta_reflection");
         assert_eq!(MetaSubsystemId(0xFFFF).name(), "meta_unknown");
+    }
+
+    #[test]
+    fn test_meta_subsystem_id_index() {
+        assert_eq!(META_ANALYSIS.index(), Some(0));
+        assert_eq!(META_DIALOGUE.index(), Some(6));
+        assert_eq!(MetaSubsystemId(0xFFFF).index(), None);
     }
 
     #[test]
@@ -139,5 +160,12 @@ mod tests {
         store.activate(META_ANALYSIS, 0.9, 50);
         assert_eq!(store.len(), 1);
         assert_eq!(store.get(META_ANALYSIS).unwrap().last_matched_event, 50);
+    }
+
+    #[test]
+    fn test_custom_id_ignored() {
+        let mut store = MetaStore::new();
+        store.activate(MetaSubsystemId(0x1100), 0.9, 1);
+        assert!(store.is_empty(), "custom ID должен игнорироваться (STORE-TD-01)");
     }
 }

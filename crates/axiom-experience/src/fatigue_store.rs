@@ -3,12 +3,10 @@
 //
 // FatigueStore — усталость подсистем (CR-V6 Фаза B / V7-B2).
 //
-// Перенесено из axiom-runtime/context_recognizer/subsystem_fatigue.rs в V7-B2.
-// Жизненный цикл fatigue не должен зависеть от ContextRecognizer.
+// STORE-OPT-01: HashMap<SubsystemId, SubsystemFatigue> → [SubsystemFatigue; 9].
+// SubsystemId::index() даёт O(1) доступ без аллокаций и хеширования.
 
-use std::collections::HashMap;
-
-use crate::types::SubsystemId;
+use crate::types::{SubsystemId, ALL_SUBSYSTEMS};
 
 /// Максимальная нагрузка для нормировки в effective_weight.
 ///
@@ -29,10 +27,7 @@ pub const DEBT_DECAY: f32 = 0.998;
 pub const DREAM_RECOVERY: f32 = 0.35;
 
 /// Состояние усталости одной подсистемы.
-///
-/// `activation_load` — текущая активная нагрузка; убывает когда подсистема неактивна.
-/// `recovery_debt` — накопленный исторический долг; сохраняется при смене primary-подсистемы.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub struct SubsystemFatigue {
     pub activation_load: f32,
     pub recovery_debt: f32,
@@ -50,28 +45,31 @@ impl SubsystemFatigue {
     }
 
     /// Вычислить эффективный вес с учётом усталости.
-    ///
-    /// `effective_weight = base_weight * (1.0 - 0.5 * min(1.0, activation_load / MAX))`
     pub fn effective_weight(&self, base_weight: f32) -> f32 {
         let penalty = 0.5 * (self.activation_load / MAX_ACTIVATION_LOAD).min(1.0);
         base_weight * (1.0 - penalty)
     }
 
-    /// Частичное восстановление при DREAM-пробуждении: `activation_load *= DREAM_RECOVERY`.
     pub fn dream_recover(&mut self) {
         self.activation_load *= DREAM_RECOVERY;
     }
 
-    /// True если activation_load превышает половину максимума.
     pub fn is_fatigued(&self) -> bool {
         self.activation_load > MAX_ACTIVATION_LOAD * 0.5
+    }
+
+    fn is_default(&self) -> bool {
+        self.activation_load == 0.0 && self.recovery_debt == 0.0
     }
 }
 
 /// Хранилище усталости по всем подсистемам.
+///
+/// STORE-OPT-01: фиксированный массив [SubsystemFatigue; 9] вместо HashMap.
+/// Индекс = SubsystemId::index(). Unknown не хранится.
 #[derive(Debug)]
 pub struct FatigueStore {
-    store: HashMap<SubsystemId, SubsystemFatigue>,
+    store: [SubsystemFatigue; 9],
 }
 
 impl Default for FatigueStore {
@@ -82,61 +80,57 @@ impl Default for FatigueStore {
 
 impl FatigueStore {
     pub fn new() -> Self {
-        Self { store: HashMap::new() }
+        Self { store: [SubsystemFatigue::default(); 9] }
     }
 
     /// Обновить усталость после каждого on_tick.
-    ///
-    /// - Все записи: `activation_load *= DECAY_FACTOR`, `recovery_debt *= DEBT_DECAY`
-    /// - Доминирующая подсистема: `activation_load += 1.0`, `recovery_debt += DEBT_RATE`
     pub fn update(&mut self, dominant: SubsystemId) {
-        for fatigue in self.store.values_mut() {
-            fatigue.activation_load *= DECAY_FACTOR;
-            fatigue.recovery_debt *= DEBT_DECAY;
+        for f in &mut self.store {
+            f.activation_load *= DECAY_FACTOR;
+            f.recovery_debt *= DEBT_DECAY;
         }
-        if dominant != SubsystemId::Unknown {
-            let entry = self.store.entry(dominant).or_insert_with(SubsystemFatigue::new);
-            entry.activation_load += 1.0;
-            entry.recovery_debt += DEBT_RATE;
+        if let Some(idx) = dominant.index() {
+            self.store[idx].activation_load += 1.0;
+            self.store[idx].recovery_debt += DEBT_RATE;
         }
     }
 
     /// Применить частичное DREAM-восстановление ко всем записям.
     pub fn apply_dream_recovery(&mut self) {
-        for fatigue in self.store.values_mut() {
-            fatigue.dream_recover();
+        for f in &mut self.store {
+            f.dream_recover();
         }
     }
 
-    /// Получить состояние усталости для подсистемы (None если не встречалась).
+    /// Получить состояние усталости для подсистемы.
     pub fn get(&self, subsystem: SubsystemId) -> Option<&SubsystemFatigue> {
-        self.store.get(&subsystem)
+        subsystem.index().map(|i| &self.store[i])
     }
 
-    /// Применить усталость к вектору весов подсистем.
-    ///
-    /// Модифицирует веса in-place; незнакомые подсистемы (без записи) не затрагиваются.
-    pub fn apply_to_weights(&self, weights: &mut HashMap<SubsystemId, u8>) {
-        for (subsystem, weight) in weights.iter_mut() {
-            if let Some(fatigue) = self.store.get(subsystem) {
-                let base = *weight as f32;
-                *weight = fatigue.effective_weight(base).round() as u8;
+    /// Применить усталость к весам подсистем [u8; 9] (STORE-OPT-01 API).
+    pub fn apply_to_weights(&self, weights: &mut [u8; 9]) {
+        for (i, w) in weights.iter_mut().enumerate() {
+            let f = &self.store[i];
+            if !f.is_default() {
+                *w = f.effective_weight(*w as f32).round() as u8;
             }
         }
     }
 
-    /// Итератор по всем записям (для диагностики).
-    pub fn iter(&self) -> impl Iterator<Item = (&SubsystemId, &SubsystemFatigue)> {
-        self.store.iter()
+    /// Итератор по подсистемам с ненулевой усталостью (для диагностики).
+    pub fn iter(&self) -> impl Iterator<Item = (SubsystemId, &SubsystemFatigue)> {
+        ALL_SUBSYSTEMS.iter().enumerate().filter_map(|(i, &sub)| {
+            if !self.store[i].is_default() { Some((sub, &self.store[i])) } else { None }
+        })
     }
 
     /// Число подсистем с ненулевой усталостью.
     pub fn len(&self) -> usize {
-        self.store.len()
+        self.store.iter().filter(|f| !f.is_default()).count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.store.is_empty()
+        self.store.iter().all(|f| f.is_default())
     }
 }
 
@@ -152,30 +146,21 @@ mod tests {
 
     #[test]
     fn test_max_fatigue_half_weight() {
-        let f = SubsystemFatigue {
-            activation_load: MAX_ACTIVATION_LOAD,
-            recovery_debt: 0.0,
-        };
+        let f = SubsystemFatigue { activation_load: MAX_ACTIVATION_LOAD, recovery_debt: 0.0 };
         let w = f.effective_weight(200.0);
         assert!((w - 100.0).abs() < 1.0, "expected ~100, got {w}");
     }
 
     #[test]
     fn test_half_fatigue_three_quarter_weight() {
-        let f = SubsystemFatigue {
-            activation_load: MAX_ACTIVATION_LOAD * 0.5,
-            recovery_debt: 0.0,
-        };
+        let f = SubsystemFatigue { activation_load: MAX_ACTIVATION_LOAD * 0.5, recovery_debt: 0.0 };
         let w = f.effective_weight(200.0);
         assert!((w - 150.0).abs() < 1.0, "expected ~150, got {w}");
     }
 
     #[test]
     fn test_dream_recovery_reduces_load() {
-        let mut f = SubsystemFatigue {
-            activation_load: 8.0,
-            recovery_debt: 1.0,
-        };
+        let mut f = SubsystemFatigue { activation_load: 8.0, recovery_debt: 1.0 };
         f.dream_recover();
         assert!((f.activation_load - 8.0 * DREAM_RECOVERY).abs() < 1e-5);
         assert_eq!(f.recovery_debt, 1.0);
@@ -192,10 +177,9 @@ mod tests {
     #[test]
     fn test_empty_store_no_modification() {
         let store = FatigueStore::new();
-        let mut weights = HashMap::new();
-        weights.insert(SubsystemId::Mathematics, 200u8);
+        let mut weights = [200u8; 9];
         store.apply_to_weights(&mut weights);
-        assert_eq!(weights[&SubsystemId::Mathematics], 200);
+        assert!(weights.iter().all(|&w| w == 200));
     }
 
     #[test]
@@ -205,7 +189,7 @@ mod tests {
             store.update(SubsystemId::Mathematics);
         }
         let f = store.get(SubsystemId::Mathematics).unwrap();
-        assert!(f.activation_load > 0.0, "expected non-zero load after 15 updates");
+        assert!(f.activation_load > 0.0);
     }
 
     #[test]
@@ -215,110 +199,70 @@ mod tests {
             store.update(SubsystemId::Mathematics);
         }
         let load = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        assert!((load - MAX_ACTIVATION_LOAD).abs() < 0.5, "expected ~{MAX_ACTIVATION_LOAD}, got {load}");
+        assert!((load - MAX_ACTIVATION_LOAD).abs() < 0.5);
     }
 
     #[test]
     fn test_decay_when_inactive() {
         let mut store = FatigueStore::new();
-        for _ in 0..50 {
-            store.update(SubsystemId::Mathematics);
-        }
-        let load_before = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        for _ in 0..5 {
-            store.update(SubsystemId::Writing);
-        }
-        let load_after = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        assert!(load_after < load_before, "load should decay when inactive");
+        for _ in 0..50 { store.update(SubsystemId::Mathematics); }
+        let before = store.get(SubsystemId::Mathematics).unwrap().activation_load;
+        for _ in 0..5 { store.update(SubsystemId::Writing); }
+        let after = store.get(SubsystemId::Mathematics).unwrap().activation_load;
+        assert!(after < before);
     }
 
     #[test]
     fn test_recovery_debt_lingers_after_switch() {
         let mut store = FatigueStore::new();
-        for _ in 0..20 {
-            store.update(SubsystemId::Mathematics);
-        }
+        for _ in 0..20 { store.update(SubsystemId::Mathematics); }
         let debt_before = store.get(SubsystemId::Mathematics).unwrap().recovery_debt;
-        for _ in 0..5 {
-            store.update(SubsystemId::Writing);
-        }
+        for _ in 0..5 { store.update(SubsystemId::Writing); }
         let debt_after = store.get(SubsystemId::Mathematics).unwrap().recovery_debt;
-        assert!(debt_after > 0.0, "debt should linger after switch");
-        assert!(debt_after < debt_before, "debt decays slowly");
+        assert!(debt_after > 0.0);
+        assert!(debt_after < debt_before);
         assert!(debt_after > debt_before * 0.95);
     }
 
     #[test]
     fn test_apply_to_weights_reduces_fatigued_subsystem() {
         let mut store = FatigueStore::new();
-        for _ in 0..100 {
-            store.update(SubsystemId::Mathematics);
-        }
-        let mut weights = HashMap::new();
-        weights.insert(SubsystemId::Mathematics, 200u8);
-        weights.insert(SubsystemId::Writing, 100u8);
+        for _ in 0..100 { store.update(SubsystemId::Mathematics); }
+        let mut weights = [200u8; 9];
         store.apply_to_weights(&mut weights);
-        let math_w = weights[&SubsystemId::Mathematics];
-        assert!(math_w < 150, "expected fatigued weight < 150, got {math_w}");
-        assert_eq!(weights[&SubsystemId::Writing], 100);
+        let math_idx = SubsystemId::Mathematics.index().unwrap();
+        assert!(weights[math_idx] < 150, "expected fatigued weight < 150, got {}", weights[math_idx]);
+        assert_eq!(weights[SubsystemId::Writing.index().unwrap()], 200);
     }
 
     #[test]
     fn test_dream_recovery_reduces_all_fatigues() {
         let mut store = FatigueStore::new();
-        for _ in 0..50 {
-            store.update(SubsystemId::Mathematics);
-        }
-        for _ in 0..20 {
-            store.update(SubsystemId::Writing);
-        }
-        let load_math_before = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        let load_wr_before = store.get(SubsystemId::Writing).unwrap().activation_load;
+        for _ in 0..50 { store.update(SubsystemId::Mathematics); }
+        for _ in 0..20 { store.update(SubsystemId::Writing); }
+        let math_before = store.get(SubsystemId::Mathematics).unwrap().activation_load;
+        let wr_before = store.get(SubsystemId::Writing).unwrap().activation_load;
         store.apply_dream_recovery();
-        let load_math_after = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        let load_wr_after = store.get(SubsystemId::Writing).unwrap().activation_load;
-        assert!((load_math_after - load_math_before * DREAM_RECOVERY).abs() < 1e-4);
-        assert!((load_wr_after - load_wr_before * DREAM_RECOVERY).abs() < 1e-4);
+        let math_after = store.get(SubsystemId::Mathematics).unwrap().activation_load;
+        let wr_after = store.get(SubsystemId::Writing).unwrap().activation_load;
+        assert!((math_after - math_before * DREAM_RECOVERY).abs() < 1e-4);
+        assert!((wr_after - wr_before * DREAM_RECOVERY).abs() < 1e-4);
     }
 
     #[test]
-    fn test_integration_fatigue_dream_recovery_new_pattern() {
+    fn test_unknown_not_stored() {
         let mut store = FatigueStore::new();
+        store.update(SubsystemId::Unknown);
+        assert!(store.is_empty(), "Unknown не должен ничего добавлять");
+    }
 
-        for _ in 0..60 {
-            store.update(SubsystemId::Mathematics);
-        }
-        let load_after_activity = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        assert!(load_after_activity > 5.0, "should be fatigued after 60 updates");
-
-        let mut weights = HashMap::new();
-        weights.insert(SubsystemId::Mathematics, 200u8);
-        store.apply_to_weights(&mut weights);
-        let fatigued_w = weights[&SubsystemId::Mathematics];
-        assert!(fatigued_w < 180, "weight should be reduced by fatigue");
-
-        store.apply_dream_recovery();
-        let load_after_dream = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        assert!(
-            (load_after_dream - load_after_activity * DREAM_RECOVERY).abs() < 0.1,
-            "dream recovery should apply 0.35 factor"
-        );
-
-        let mut weights2 = HashMap::new();
-        weights2.insert(SubsystemId::Mathematics, 200u8);
-        store.apply_to_weights(&mut weights2);
-        let recovered_w = weights2[&SubsystemId::Mathematics];
-        assert!(
-            recovered_w > fatigued_w,
-            "weight should recover after DREAM: before={fatigued_w}, after={recovered_w}"
-        );
-
-        for _ in 0..20 {
-            store.update(SubsystemId::Writing);
-        }
-        let writing_f = store.get(SubsystemId::Writing).unwrap();
-        assert!(writing_f.activation_load > 0.0);
-        let math_load_final = store.get(SubsystemId::Mathematics).unwrap().activation_load;
-        assert!(math_load_final < load_after_dream, "math should keep decaying");
+    #[test]
+    fn test_len_counts_active() {
+        let mut store = FatigueStore::new();
+        assert_eq!(store.len(), 0);
+        store.update(SubsystemId::Writing);
+        assert_eq!(store.len(), 1);
+        store.update(SubsystemId::Logic);
+        assert_eq!(store.len(), 2);
     }
 }

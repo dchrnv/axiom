@@ -46,5 +46,5 @@ pub use meta_store::{
 pub use modality_store::{Modality, ModalityStore};
 pub use types::{
     AxialDominant, AxialScore, ContextSnapshot, EvaluationLevel, FrameComposition, Octant,
-    SubsystemId,
+    SubsystemId, ALL_SUBSYSTEMS,
 };
