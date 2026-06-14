@@ -357,8 +357,8 @@ impl AxiomEngine {
 
     /// Подтвердить advisory из очереди Arbiter (Workstation API).
     pub fn confirm_pending_advisory(&mut self, advisory_id: u64) {
-        let depth_store = self.context_recognizer.depth_store_mut();
-        self.over_domain_arbiter.confirm_pending(advisory_id, depth_store);
+        let sutra_store = self.context_recognizer.sutra_store_mut();
+        self.over_domain_arbiter.confirm_pending(advisory_id, sutra_store);
     }
 
     /// Отклонить advisory из очереди Arbiter (Workstation API).
@@ -1278,7 +1278,7 @@ impl AxiomEngine {
         // Phase C coordinator: AE → sync → CR → sync → NA
         if t % 5 == 0 {
             self.axial_evaluator
-                .sync_primary_subsystem(self.context_recognizer.profile_store().dominant_primary());
+                .sync_primary_subsystem(self.context_recognizer.sutra_store().dominant_primary());
             if let Ok(cmds) = self.axial_evaluator.on_tick(t, &self.ashti) {
                 for cmd in cmds {
                     let _ = self.process_command(&cmd);
@@ -1312,9 +1312,7 @@ impl AxiomEngine {
                 self.ashti.experience_mut().add_tension_trace(tok, 127, created_at);
             }
             self.neural_advisor
-                .sync_profile_store(self.context_recognizer.profile_store());
-            self.neural_advisor
-                .sync_depth_store(self.context_recognizer.depth_store());
+                .sync_sutra_store(self.context_recognizer.sutra_store());
             self.neural_advisor
                 .sync_activity_trace(self.context_recognizer.activity_trace_snapshot());
         }
@@ -1331,7 +1329,7 @@ impl AxiomEngine {
             self.over_domain_arbiter.tick_with_stores(
                 t,
                 &advisories,
-                self.context_recognizer.depth_store_mut(),
+                self.context_recognizer.sutra_store_mut(),
             );
             // V3: применить octant overrides от Arbiter к AxialEvaluatorStorage
             for (sutra_id, octant_idx) in self.over_domain_arbiter.drain_octant_overrides() {

@@ -19,7 +19,7 @@ pub mod candidate;
 use std::collections::HashMap;
 
 use axiom_core::FLAG_ACTIVE;
-use axiom_experience::{Modality, ModalityStore};
+use axiom_experience::{Modality, SutraStore};
 use axiom_shell::link_types;
 use axiom_ucl::{BondTokensPayload, OpCode, UclCommand};
 
@@ -54,7 +54,7 @@ impl CrossModalDetector {
     pub fn update(
         &mut self,
         frame_ids: &[u32],
-        modality_store: &ModalityStore,
+        modality_store: &SutraStore,
         tick: u64,
     ) {
         if frame_ids.len() < 2 {
@@ -64,7 +64,7 @@ impl CrossModalDetector {
         // Группировать по модальности
         let mut by_modality: HashMap<Modality, Vec<u32>> = HashMap::new();
         for &fid in frame_ids {
-            by_modality.entry(modality_store.get(fid)).or_default().push(fid);
+            by_modality.entry(modality_store.modality(fid)).or_default().push(fid);
         }
 
         // Нужно минимум 2 разных модальности
@@ -153,10 +153,10 @@ impl CrossModalDetector {
 mod tests {
     use super::*;
 
-    fn make_store(pairs: &[(u32, Modality)]) -> ModalityStore {
-        let mut s = ModalityStore::new();
+    fn make_store(pairs: &[(u32, Modality)]) -> SutraStore {
+        let mut s = SutraStore::new();
         for &(id, m) in pairs {
-            s.insert(id, m);
+            s.set_modality(id, m);
         }
         s
     }

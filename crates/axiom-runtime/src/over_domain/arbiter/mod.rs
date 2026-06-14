@@ -2,7 +2,7 @@
 // Copyright (C) 2024-2026 Chernov Denys
 //
 // OverDomainArbiter — слушатель advisory-источников.
-// Читает рекомендации, решает по TrustConfig, действует через SutraDepthStore / UCL.
+// Читает рекомендации, решает по TrustConfig, действует через SutraStore / UCL.
 //
 // Источник: docs/architecture/OverDomainArbiter_V2_0.md
 
@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use axiom_domain::AshtiCore;
-use axiom_experience::SutraDepthStore;
+use axiom_experience::SutraStore;
 use axiom_genome::{Genome, ModuleId, Permission, ResourceId};
 use axiom_ucl::UclCommand;
 
@@ -145,7 +145,7 @@ impl OverDomainArbiter {
         &self.log
     }
 
-    pub fn confirm_pending(&mut self, advisory_id: AdvisoryId, depth_store: &mut SutraDepthStore) {
+    pub fn confirm_pending(&mut self, advisory_id: AdvisoryId, depth_store: &mut SutraStore) {
         if let Some(pos) = self.pending.iter().position(|p| p.advisory.id == advisory_id) {
             let pending = self.pending.remove(pos).unwrap();
             Self::execute_with_overrides(&pending.advisory, depth_store, &mut self.pending_overrides);
@@ -183,7 +183,7 @@ impl OverDomainArbiter {
         &mut self,
         event_id: u64,
         advisories: &[Advisory],
-        depth_store: &mut SutraDepthStore,
+        depth_store: &mut SutraStore,
     ) {
         // V2: TTL sweep — истечь advisory старше PENDING_TTL event_id.
         let expired_ids: Vec<AdvisoryId> = self.pending
@@ -246,7 +246,7 @@ impl OverDomainArbiter {
 
     fn execute_with_overrides(
         advisory: &Advisory,
-        depth_store: &mut SutraDepthStore,
+        depth_store: &mut SutraStore,
         pending_overrides: &mut Vec<(u32, usize)>,
     ) {
         match &advisory.action {
@@ -341,7 +341,7 @@ impl OverDomainComponent for OverDomainArbiter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axiom_experience::SutraDepthStore;
+    use axiom_experience::SutraStore;
 
     fn make_advisory(id: AdvisoryId, source: SourceId, atype: AdvisoryType, confidence: f32) -> Advisory {
         Advisory {
@@ -359,7 +359,7 @@ mod tests {
     #[test]
     fn test_ttl_sweep_expires_old_advisory() {
         let mut arbiter = OverDomainArbiter::default_v1();
-        let mut depth_store = SutraDepthStore::new();
+        let mut depth_store = SutraStore::new();
 
         // Enqueue at event 0 (expires at event PENDING_TTL)
         let adv = make_advisory(1, 0, AdvisoryType::OctantCorrection, 0.85);
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn test_ttl_sweep_not_premature() {
         let mut arbiter = OverDomainArbiter::default_v1();
-        let mut depth_store = SutraDepthStore::new();
+        let mut depth_store = SutraStore::new();
 
         let adv = make_advisory(1, 0, AdvisoryType::OctantCorrection, 0.85);
         arbiter.tick_with_stores(0, &[adv], &mut depth_store);
@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn test_expires_at_event_set_correctly() {
         let mut arbiter = OverDomainArbiter::default_v1();
-        let mut depth_store = SutraDepthStore::new();
+        let mut depth_store = SutraStore::new();
 
         let adv = make_advisory(42, 0, AdvisoryType::OctantCorrection, 0.85);
         arbiter.tick_with_stores(500, &[adv], &mut depth_store);

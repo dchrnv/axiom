@@ -14,8 +14,8 @@ use axiom_config::AnchorSet;
 use axiom_core::{Token, STATE_ACTIVE, TOKEN_FLAG_FRAME_ANCHOR};
 use axiom_domain::AshtiCore;
 use axiom_experience::{
-    AxialStore, EmergentPrimitiveStore, FrameComposition, InterpretationProfileStore, MetaStore,
-    Modality, ModalityStore, Octant, SubsystemId, SutraDepthEntry, SutraDepthStore,
+    AxialStore, EmergentPrimitiveStore, FrameComposition, MetaStore,
+    Modality, Octant, SubsystemId, SutraDepthEntry, SutraStore,
 };
 use energy::SubsystemShellRefs;
 use axiom_genome::{Genome, ModuleId};
@@ -80,10 +80,8 @@ const SUBSYSTEM_CONFLICT_THRESHOLD: f32 = 0.75;
 pub struct ContextRecognizer {
     /// Опорные позиции примитивов каждой подсистемы (для расчёта энергии).
     subsystem_refs: HashMap<SubsystemId, Vec<[i16; 3]>>,
-    /// Глубины Frame по октантам (обновляет только DREAM Phase).
-    depth_store: SutraDepthStore,
-    /// InterpretationProfile для каждого активного Frame-анкера.
-    profile_store: InterpretationProfileStore,
+    /// Объединённое per-sutra хранилище: depth + profile + modality (STORE-OPT-02).
+    pub sutra_store: SutraStore,
     /// Эмерджентные примитивы (V1: stub, approve через UCL).
     emergent_store: EmergentPrimitiveStore,
     /// Лёгкий анализатор переключений (CR-V6: переименован из TransitionDetector).
@@ -126,8 +124,6 @@ pub struct ContextRecognizer {
     pub dilemma_store: DilemmaStore,
     /// Детектор конфликтов подсистем (DilemmaDetector V2.0).
     dilemma_detector: DilemmaDetector,
-    /// Модальности Frame-анкеров (Cross_Modal_Binding_V1_0 §2).
-    pub modality_store: ModalityStore,
     /// Детектор cross-modal ко-активации (Cross_Modal_Binding_V1_0 §3).
     cross_modal_detector: CrossModalDetector,
     /// Разрешённые дилеммы ожидающие создания TensionTrace в Experience.
@@ -139,8 +135,7 @@ impl ContextRecognizer {
     pub fn new(subsystem_refs: HashMap<SubsystemId, Vec<[i16; 3]>>) -> Self {
         Self {
             subsystem_refs,
-            depth_store: SutraDepthStore::new(),
-            profile_store: InterpretationProfileStore::new(),
+            sutra_store: SutraStore::new(),
             emergent_store: EmergentPrimitiveStore::new(),
             transition_detector: ActivityAnalyzer::new(),
             activity_trace: ActivityTrace::new(),
@@ -167,7 +162,6 @@ impl ContextRecognizer {
             split_merge_candidates: SplitMergeCandidateStore::new(),
             dilemma_store: DilemmaStore::new(),
             dilemma_detector: DilemmaDetector::new(),
-            modality_store: ModalityStore::new(),
             cross_modal_detector: CrossModalDetector::new(),
             pending_resolution_tensions: Vec::new(),
         }
@@ -224,7 +218,7 @@ impl ContextRecognizer {
     ///
     /// Вызывается из engine при обработке InjectFrameAnchorPayload.
     pub fn register_frame_modality(&mut self, sutra_id: u32, modality: Modality) {
-        self.modality_store.insert(sutra_id, modality);
+        self.sutra_store.set_modality(sutra_id, modality);
     }
 
     /// Число кандидатов cross-modal ко-активации.
@@ -368,16 +362,13 @@ impl ContextRecognizer {
         self.axial_store_snapshot = store.clone();
     }
 
-    pub fn depth_store(&self) -> &SutraDepthStore {
-        &self.depth_store
+    /// Доступ к объединённому sutra-хранилищу (depth + profile + modality).
+    pub fn sutra_store(&self) -> &SutraStore {
+        &self.sutra_store
     }
 
-    pub fn depth_store_mut(&mut self) -> &mut SutraDepthStore {
-        &mut self.depth_store
-    }
-
-    pub fn profile_store(&self) -> &InterpretationProfileStore {
-        &self.profile_store
+    pub fn sutra_store_mut(&mut self) -> &mut SutraStore {
+        &mut self.sutra_store
     }
 
     pub fn emergent_store(&self) -> &EmergentPrimitiveStore {
@@ -394,7 +385,7 @@ impl ContextRecognizer {
         event_id: u64,
     ) {
         learning::apply_dream_depth_update(
-            &mut self.depth_store,
+            &mut self.sutra_store,
             activations,
             all_known_ids,
             event_id,
@@ -411,7 +402,7 @@ impl ContextRecognizer {
     fn build_depth_cache(&self) -> HashMap<u32, SutraDepthEntry> {
         self.known_frame_ids
             .iter()
-            .filter_map(|&id| self.depth_store.get(id).map(|e| (id, e.clone())))
+            .filter_map(|&id| self.sutra_store.depth(id).map(|e| (id, e.clone())))
             .collect()
     }
 }
@@ -748,7 +739,7 @@ impl OverDomainComponent for ContextRecognizer {
         let snapshot = profile::build_snapshot(dominant, primary_octant, tick);
         for &frame_id in &frame_ids {
             profile::upsert_profile(
-                &mut self.profile_store,
+                &mut self.sutra_store,
                 frame_id,
                 fatigued_weights.clone(),
                 dominant,
@@ -761,8 +752,8 @@ impl OverDomainComponent for ContextRecognizer {
         }
 
         // Обновить модальности известных Frame + cross-modal ко-активация (V1.0)
-        self.modality_store.retain_known(&frame_ids);
-        self.cross_modal_detector.update(&frame_ids, &self.modality_store, tick);
+        self.sutra_store.retain_modality_known(&frame_ids);
+        self.cross_modal_detector.update(&frame_ids, &self.sutra_store, tick);
 
         Ok(dilemma_cmds)
     }
@@ -779,7 +770,7 @@ mod tests {
     #[test]
     fn test_new_empty_stores() {
         let cr = ContextRecognizer::new(HashMap::new());
-        assert_eq!(cr.profile_store().len(), 0);
+        assert_eq!(cr.sutra_store().profile_len(), 0);
         assert_eq!(cr.emergent_store().len(), 0);
         assert_eq!(cr.transition_detector.current(), SubsystemId::Unknown);
     }
@@ -812,7 +803,7 @@ mod tests {
     #[test]
     fn test_depth_store_empty() {
         let cr = ContextRecognizer::default();
-        assert!(cr.depth_store().get(1).is_none());
+        assert!(cr.sutra_store().depth(1).is_none());
     }
 
     #[test]
@@ -848,7 +839,7 @@ mod tests {
         cr.register_frame_modality(vision_frame, Modality::Vision);
 
         for tick in 0..10u64 {
-            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.modality_store, tick);
+            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.sutra_store, tick);
         }
         assert_eq!(cr.cross_modal_candidate_count(), 1, "should track one cross-modal candidate");
         assert_eq!(cr.cross_modal_pending_count(), 0, "not yet at threshold (50)");
@@ -866,7 +857,7 @@ mod tests {
         cr.register_frame_modality(vision_frame, Modality::Vision);
 
         for tick in 0..=(MIN_CROSS_MODAL_COACTIVATION as u64) {
-            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.modality_store, tick);
+            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.sutra_store, tick);
         }
         assert_eq!(cr.cross_modal_pending_count(), 1, "should have one bond pending DREAM");
         assert_eq!(cr.cross_modal_candidate_count(), 0, "candidate moved to pending");
@@ -877,7 +868,7 @@ mod tests {
 
         // Повторные co-activations не должны создавать дубль
         for tick in 0..=(MIN_CROSS_MODAL_COACTIVATION as u64) {
-            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.modality_store, tick);
+            cr.cross_modal_detector.update(&[text_frame, vision_frame], &cr.sutra_store, tick);
         }
         assert_eq!(cr.cross_modal_pending_count(), 0, "no duplicate bond proposal");
     }
@@ -893,7 +884,7 @@ mod tests {
         cr.register_frame_modality(frame_b, Modality::Text);
 
         for tick in 0..60u64 {
-            cr.cross_modal_detector.update(&[frame_a, frame_b], &cr.modality_store, tick);
+            cr.cross_modal_detector.update(&[frame_a, frame_b], &cr.sutra_store, tick);
         }
         assert_eq!(cr.cross_modal_candidate_count(), 0, "same modality → no cross-modal candidate");
     }

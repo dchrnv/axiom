@@ -12,7 +12,7 @@ use std::sync::Arc;
 use axiom_core::{STATE_ACTIVE, TOKEN_FLAG_FRAME_ANCHOR};
 use axiom_domain::AshtiCore;
 use axiom_experience::{
-    AxialStore, EmergentPrimitiveStore, InterpretationProfileStore, Octant, SutraDepthStore,
+    AxialStore, EmergentPrimitiveStore, Octant, SutraStore,
 };
 use axiom_genome::{Genome, ModuleId};
 use axiom_ucl::{NotifyEmergentCandidatePayload, OpCode, UclCommand};
@@ -64,10 +64,8 @@ pub struct NeuralAdvisor {
     emergent_store: EmergentPrimitiveStore,
     /// Снапшот от AxialEvaluator (sync_axial_store).
     axial_store_snapshot: AxialStore,
-    /// Снапшот от ContextRecognizer (sync_profile_store).
-    profile_store_snapshot: InterpretationProfileStore,
-    /// Снапшот от ContextRecognizer (sync_depth_store).
-    depth_store_snapshot: SutraDepthStore,
+    /// Снапшот от ContextRecognizer (sync_sutra_store).
+    sutra_store_snapshot: SutraStore,
     /// История советов per sutra_id (ring-буфер 32 записи).
     advisory_history: AdvisoryHistory,
     /// G1: расхождения advisory_octant ↔ analytic_octant (Hamming distance ≥ 2).
@@ -86,8 +84,7 @@ impl NeuralAdvisor {
             result_store: AdvisoryResultStore::new(),
             emergent_store: EmergentPrimitiveStore::new(),
             axial_store_snapshot: AxialStore::new(),
-            profile_store_snapshot: InterpretationProfileStore::new(),
-            depth_store_snapshot: SutraDepthStore::new(),
+            sutra_store_snapshot: SutraStore::new(),
             advisory_history: AdvisoryHistory::new(),
             divergence_log: DivergenceLog::new(),
             neural_depth_slot: None,
@@ -122,12 +119,8 @@ impl NeuralAdvisor {
         self.axial_store_snapshot = store.clone();
     }
 
-    pub fn sync_profile_store(&mut self, store: &InterpretationProfileStore) {
-        self.profile_store_snapshot = store.clone();
-    }
-
-    pub fn sync_depth_store(&mut self, store: &SutraDepthStore) {
-        self.depth_store_snapshot = store.clone();
+    pub fn sync_sutra_store(&mut self, store: &SutraStore) {
+        self.sutra_store_snapshot = store.clone();
     }
 
     /// Синхронизировать ActivityTrace для neural depth inference.
@@ -164,12 +157,12 @@ impl NeuralAdvisor {
         let mut is_emergent_candidate = false;
 
         // Depth snapshot
-        let depth_entry = self.depth_store_snapshot.get(sutra_id);
+        let depth_entry = self.sutra_store_snapshot.depth(sutra_id);
         let depth_per_octant = depth_entry.map(|e| e.depth_per_octant).unwrap_or([0u16; 8]);
         let reactivation_count = depth_entry.map(|e| e.reactivation_count).unwrap_or(0);
 
         // Profile snapshot
-        let profile = self.profile_store_snapshot.get(sutra_id);
+        let profile = self.sutra_store_snapshot.profile(sutra_id);
         let primary_subsystem = profile
             .map(|p| p.primary)
             .unwrap_or(axiom_experience::SubsystemId::Unknown);
@@ -336,7 +329,7 @@ impl OverDomainComponent for NeuralAdvisor {
     fn on_tick(&mut self, tick: u64, ashti: &AshtiCore) -> Result<Vec<UclCommand>, OverDomainError> {
         // Neural Integration Этап 1: обновляем нейронный depth-советник перед обходом фреймов.
         if let Some(neural) = &self.neural_depth_slot {
-            let avg_depths = self.depth_store_snapshot.avg_depths();
+            let avg_depths = self.sutra_store_snapshot.avg_depths();
             neural.update_from_trace(&self.activity_trace_snapshot, &avg_depths, tick);
         }
 
@@ -362,8 +355,8 @@ impl OverDomainComponent for NeuralAdvisor {
         let known_primitives: Vec<u32> = frame_anchors
             .iter()
             .filter_map(|&(id, _)| {
-                self.depth_store_snapshot
-                    .get(id)
+                self.sutra_store_snapshot
+                    .depth(id)
                     .filter(|e| e.is_primitive())
                     .map(|_| id)
             })
@@ -378,10 +371,10 @@ impl OverDomainComponent for NeuralAdvisor {
 
             if is_candidate && !self.emergent_store.is_at_capacity() {
                 // Определить глубину и октант для уведомления
-                let depth_entry = self.depth_store_snapshot.get(*sutra_id);
+                let depth_entry = self.sutra_store_snapshot.depth(*sutra_id);
                 let primary_octant = self
-                    .profile_store_snapshot
-                    .get(*sutra_id)
+                    .sutra_store_snapshot
+                    .profile(*sutra_id)
                     .map(|p| p.primary_octant)
                     .unwrap_or(Octant::CreativeAffirmation);
                 let depth = depth_entry
@@ -556,8 +549,7 @@ mod tests {
     fn test_sync_stores_no_panic() {
         let mut na = NeuralAdvisor::with_default_v1();
         na.sync_axial_store(&AxialStore::new());
-        na.sync_depth_store(&SutraDepthStore::new());
-        na.sync_profile_store(&InterpretationProfileStore::new());
+        na.sync_sutra_store(&SutraStore::new());
     }
 
     #[test]

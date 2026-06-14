@@ -13,6 +13,7 @@ use std::collections::HashMap;
 
 /// Модальность — источник перцептивного входа для Frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Modality {
     /// TextPerceptor — символьный вход (работает).
     Text,

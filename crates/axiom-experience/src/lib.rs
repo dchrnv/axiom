@@ -19,6 +19,7 @@ pub mod fatigue_store;
 pub mod interpretation_profile_store;
 pub mod meta_store;
 pub mod sutra_depth_store;
+pub mod sutra_store;
 pub mod types;
 
 pub use axial_store::{AxialConflict, AxialEvaluation, AxialStore, ConflictResolution};
@@ -48,3 +49,4 @@ pub use types::{
     AxialDominant, AxialScore, ContextSnapshot, EvaluationLevel, FrameComposition, Octant,
     SubsystemId, ALL_SUBSYSTEMS,
 };
+pub use sutra_store::{SutraRecord, SutraStore};

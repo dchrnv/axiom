@@ -51,15 +51,15 @@ pub fn scan_dilemmas(cr: &ContextRecognizer, causal_time: u64) -> Vec<Impulse> {
 
 // ——— Источник B: глубокий резонанс ——————————————————————————————————————
 
-/// Сканировать SutraDepthStore через known frame ids → Frame с глубокой укоренённостью.
+/// Сканировать SutraStore через known frame ids → Frame с глубокой укоренённостью.
 ///
 /// Глубоко укоренённое тянет вернуться даже без повода.
 pub fn scan_resonance(cr: &ContextRecognizer, causal_time: u64) -> Vec<Impulse> {
     let mut impulses = Vec::new();
-    let depth_store = cr.depth_store();
+    let sutra_store = cr.sutra_store();
 
     for &sutra_id in cr.all_known_frame_ids() {
-        let Some(entry) = depth_store.get(sutra_id) else { continue };
+        let Some(entry) = sutra_store.depth(sutra_id) else { continue };
 
         let max_depth = entry.max_depth();
         if max_depth < MIN_RESONANCE_DEPTH || entry.is_primitive() {

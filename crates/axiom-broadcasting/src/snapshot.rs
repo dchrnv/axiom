@@ -71,7 +71,7 @@ fn build_phase_c_snapshot(engine: &AxiomEngine) -> Option<PhaseCSnapshot> {
     let dominant_octant = engine.axial_evaluator.storage().store().most_common_octant();
     let dominant_subsystem = engine
         .context_recognizer
-        .profile_store()
+        .sutra_store()
         .dominant_primary_as_u8();
     let emergent_store = engine.neural_advisor.emergent_store();
     let candidates: Vec<EmergentCandidateSnapshot> = emergent_store
@@ -96,7 +96,7 @@ fn build_phase_c_snapshot(engine: &AxiomEngine) -> Option<PhaseCSnapshot> {
             has_depth_hint: r.depth_hint.is_some(),
         })
         .collect();
-    let octant_depth_avg = engine.context_recognizer.depth_store().avg_depths();
+    let octant_depth_avg = engine.context_recognizer.sutra_store().avg_depths();
 
     let pending_advisories: Vec<PendingAdvisorySnapshot> = engine
         .over_domain_arbiter

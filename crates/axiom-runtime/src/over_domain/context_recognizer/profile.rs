@@ -5,13 +5,12 @@
 // Источник: ContextRecognizer_V5_0.md §9.2
 
 use axiom_experience::{
-    ContextSnapshot, FrameComposition, InterpretationProfile, InterpretationProfileStore, Octant,
-    SubsystemId,
+    ContextSnapshot, FrameComposition, InterpretationProfile, Octant, SubsystemId, SutraStore,
 };
 
 /// Создать или обновить InterpretationProfile для Frame-анкера.
 pub fn upsert_profile(
-    store: &mut InterpretationProfileStore,
+    store: &mut SutraStore,
     frame_anchor_id: u32,
     weights: [u8; 9],
     primary: SubsystemId,
@@ -20,7 +19,7 @@ pub fn upsert_profile(
     context: ContextSnapshot,
 ) {
     use axiom_experience::ALL_SUBSYSTEMS;
-    if let Some(profile) = store.get_mut(frame_anchor_id) {
+    if let Some(profile) = store.profile_mut(frame_anchor_id) {
         for (i, &w) in weights.iter().enumerate() {
             if w > 0 {
                 profile.update_weight(ALL_SUBSYSTEMS[i], w, context.event_id);
@@ -35,7 +34,7 @@ pub fn upsert_profile(
                 profile.update_weight(ALL_SUBSYSTEMS[i], w, context.event_id);
             }
         }
-        store.insert(profile);
+        store.insert_profile(profile);
     }
 }
 
@@ -68,21 +67,21 @@ mod tests {
 
     #[test]
     fn test_upsert_creates_new_profile() {
-        let mut store = InterpretationProfileStore::new();
+        let mut store = SutraStore::new();
         upsert_profile(
             &mut store, 1,
             weights_with(SubsystemId::Writing, 200),
             SubsystemId::Writing, Octant::CreativeAffirmation,
             FrameComposition::C1Atom, ctx(1),
         );
-        assert_eq!(store.len(), 1);
-        let p = store.get(1).unwrap();
+        assert_eq!(store.profile_len(), 1);
+        let p = store.profile(1).unwrap();
         assert_eq!(p.primary, SubsystemId::Writing);
     }
 
     #[test]
     fn test_upsert_updates_existing_profile() {
-        let mut store = InterpretationProfileStore::new();
+        let mut store = SutraStore::new();
         upsert_profile(
             &mut store, 1,
             weights_with(SubsystemId::Writing, 200),
@@ -95,7 +94,7 @@ mod tests {
             SubsystemId::Mathematics, Octant::HeroicFatal,
             FrameComposition::C1Atom, ctx(2),
         );
-        assert_eq!(store.len(), 1);
+        assert_eq!(store.profile_len(), 1);
     }
 
     #[test]

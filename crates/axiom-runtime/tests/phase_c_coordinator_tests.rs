@@ -26,8 +26,8 @@ fn test_axial_evaluator_present_after_new() {
 #[test]
 fn test_context_recognizer_present_after_new() {
     let engine = AxiomEngine::new();
-    // profile_store().len() == 0 — нет профилей до первого тика
-    assert_eq!(engine.context_recognizer.profile_store().len(), 0);
+    // sutra_store().profile_len() == 0 — нет профилей до первого тика
+    assert_eq!(engine.context_recognizer.sutra_store().profile_len(), 0);
 }
 
 // NeuralAdvisor инстанцирован.
@@ -53,7 +53,7 @@ fn test_ae_on_tick_runs_without_panic() {
 fn test_cr_on_tick_runs_without_panic() {
     let mut engine = AxiomEngine::new();
     tick(&mut engine, 7);
-    let _ = engine.context_recognizer.profile_store().len();
+    let _ = engine.context_recognizer.sutra_store().profile_len();
 }
 
 // После 11 тиков NA::on_tick вызван хотя бы один раз.
@@ -140,7 +140,7 @@ fn test_from_anchor_set_writing_refs_populated() {
     }
     // После 7 тиков on_tick вызван — profile_store всё ещё пустой (нет Frame в MAYA),
     // но без паники
-    assert_eq!(engine.context_recognizer.profile_store().len(), 0);
+    assert_eq!(engine.context_recognizer.sutra_store().profile_len(), 0);
 }
 
 // from_anchor_set с пустым AnchorSet — CR создаётся без паники, работает как new(HashMap::new()).
@@ -149,7 +149,7 @@ fn test_from_anchor_set_empty_anchors() {
     let anchors = AnchorSet::empty();
     let mut engine = AxiomEngine::new();
     engine.apply_anchor_set(&anchors);
-    assert_eq!(engine.context_recognizer.profile_store().len(), 0);
+    assert_eq!(engine.context_recognizer.sutra_store().profile_len(), 0);
 }
 
 // apply_anchor_set дважды не паникует — stores сбрасываются корректно.
@@ -159,7 +159,7 @@ fn test_apply_anchor_set_twice_is_safe() {
     let mut engine = AxiomEngine::new();
     engine.apply_anchor_set(&anchors);
     engine.apply_anchor_set(&AnchorSet::empty());
-    assert_eq!(engine.context_recognizer.profile_store().len(), 0);
+    assert_eq!(engine.context_recognizer.sutra_store().profile_len(), 0);
 }
 
 // ── SyntacticBridge (Фаза 0 CR-V6) ──────────────────────────────────────────

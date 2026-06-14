@@ -197,7 +197,7 @@ fn collect_pulse(view: &SensoriumView<'_>, state: &mut SensoriumState) {
     // Dominant subsystem из InterpretationProfileStore.
     state.dominant_subsystem = view
         .context_recognizer
-        .profile_store()
+        .sutra_store()
         .dominant_primary();
 
     // Activity signature: берём первую из списка (наивысший приоритет).
@@ -325,10 +325,10 @@ fn collect_state(view: &SensoriumView<'_>, state: &mut SensoriumState) {
 
 fn collect_full(view: &SensoriumView<'_>, state: &mut SensoriumState) {
     let emergent_store = view.context_recognizer.emergent_store();
-    let depth_store = view.context_recognizer.depth_store();
+    let sutra_store = view.context_recognizer.sutra_store();
 
     for ep in emergent_store.get_all() {
-        let depth_entry = depth_store.get(ep.sutra_id);
+        let depth_entry = sutra_store.depth(ep.sutra_id);
         let depth_avg = depth_entry.map(|e| e.avg_depth()).unwrap_or(ep.initial_depth);
         let reactivations = depth_entry.map(|e| e.reactivation_count).unwrap_or(0);
 
