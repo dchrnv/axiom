@@ -117,6 +117,12 @@ pub fn generate_markdown(
         }
     }
     for (id, (expected, correct, total)) in &entry_stats {
+        if expected.is_empty() {
+            // Нет expected_subsystem — показываем без оценки
+            let detected_str = if *total > 0 { format!("{total} injections") } else { "—".to_string() };
+            out.push_str(&format!("| {} | — | — | {} | (no expected) |\n", id, detected_str));
+            continue;
+        }
         let pct = if *total > 0 { *correct as f32 / *total as f32 * 100.0 } else { 0.0 };
         let mark = if pct >= 70.0 { "✓" } else if pct >= 40.0 { "~" } else { "✗" };
         out.push_str(&format!("| {} | {} | {} | {} | {mark} {:.0}% |\n",

@@ -11,7 +11,7 @@ ticks_total: 300000
 snapshot_every: 3000
 shards: 4
 inject_every_default: 200
-inject_count_default: 300
+inject_count_default: 1500
 
 texts_dir:
   - path: ../../corpora/writing
