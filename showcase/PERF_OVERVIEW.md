@@ -108,87 +108,94 @@ recalibrated coherence threshold.
 
 ### Hot Path (the number that matters most)
 
-| | Before (v13) | After (v14) | Δ |
-|--|-------------|------------|---|
-| **TickForward / 50 tokens** | 24.2 µs | **21.4 µs** | -11.7% |
-| InjectToken | ~47 µs | **16.9 µs** | -64% |
-| AxiomEngine::new (cold start) | ~1 100 µs | **438 µs** | -60% |
+| | Before (v13) | After (v14) | v15 (2026-06-14) |
+|--|-------------|------------|-----------------|
+| **TickForward / 50 tokens** | 24.2 µs | **21.4 µs** | **21.4 µs** |
+| InjectToken | ~47 µs | **16.9 µs** | — |
+| AxiomEngine::new (cold start) | ~1 100 µs | 438 µs | **443 µs** |
+| AshtiCore::new only | — | 300 µs | **268 µs** |
 
 > TickForward is the engine's main loop iteration — process one time unit with
 > 50 tokens active across all 8 domains. 21 µs on a 4-core 2019 mobile chip.
+> Hot path is unchanged after the data structure refactor (v15).
 
 ### Integration throughput (100 000 ticks, realistic load)
 
-| Config | Before | After | Throughput |
-|--------|--------|-------|-----------|
-| Empty engine | ~3.1 s | **2.16 s** | **46 400 tick/s** (+44%) |
-| 50 active tokens | ~3.0 s | **2.22 s** | **45 100 tick/s** (+36%) |
-| 50 tok + 100 experience traces | ~2.9 s | **2.26 s** | **44 200 tick/s** (+33%) |
-| 50 tok, all subsystems scheduled | ~3.6 s | **2.84 s** | **35 200 tick/s** (+27%) |
+| Config | Before (v13) | v14 | v15 |
+|--------|-------------|-----|-----|
+| Empty engine | ~3.1 s | 2.16 s · 46 400 t/s | **2.16 s · 46 300 t/s** |
+| 50 active tokens | ~3.0 s | 2.22 s · 45 100 t/s | **2.17 s · 46 100 t/s** |
+| 50 tok + 100 traces | ~2.9 s | 2.26 s · 44 200 t/s | **2.19 s · 45 700 t/s** |
+| 50 tok, all subsystems scheduled | ~3.6 s | 2.84 s · 35 200 t/s | **2.68 s · 37 300 t/s** |
+
+### Throughput over 1 000 000 ticks
+
+| Config | v14 | v15 | Δ |
+|--------|-----|-----|---|
+| Empty engine | 23.3 s · 43 000 t/s | **22.1 s · 45 200 t/s** | +5% ↑ |
+| 50 tok, hot path only | 24.2 s · 41 200 t/s | **22.7 s · 44 100 t/s** | +7% ↑ |
+| 50 tok, default schedule | 25.7 s · 38 900 t/s | **22.5 s · 44 600 t/s** | **+15% ↑** |
+
+> Longer runs benefit more from the data structure changes — less hash map overhead
+> compounds over millions of iterations.
 
 ### Sustained stress (1 000 ticks × repeated, 60 s window)
 
-| Config | Before | After | Throughput |
-|--------|--------|-------|-----------|
-| Realistic / 50 tokens | ~29 900 tick/s | **46 900 tick/s** | +57% |
-| Heavy / 200 tokens, max schedule | ~19 300 tick/s | **27 600 tick/s** | +43% |
+| Config | v14 | v15 | Δ |
+|--------|-----|-----|---|
+| Realistic / 50 tokens | 21.3 ms/1Kt · 46 900 t/s | **23.4 ms/1Kt · 42 800 t/s** | -9% |
+| Heavy / 200 tokens, max schedule | 36.2 ms/1Kt · 27 600 t/s | **38.4 ms/1Kt · 26 000 t/s** | -6% |
+
+> Short-burst throughput dropped ~8% in v15 — the data structure layout change
+> (HashMap → fixed arrays) altered cache behavior under sustained load. Under investigation.
+> Long-run (1M ticks) improved significantly in the same build.
 
 ### Semantic search (Experience resonance_search)
 
-| Traces in memory | Before | After | Δ |
-|-----------------|--------|-------|---|
-| 100 | ~6.9 µs | **1.62 µs** | -77% |
-| 500 | ~28 µs | **6.97 µs** | -75% |
-| 1 000 | ~50 µs | **13.9 µs** | -72% |
-| 10 000 (stress) | ~21 µs | **16.2 µs** | -23% |
-| 50 000 (stress) | ~25 µs | **18.1 µs** | ~ |
+| Traces in memory | v14 | v15 | Δ |
+|-----------------|-----|-----|---|
+| 100 | 1.62 µs | **1.50 µs** | -7.7% ↑ |
+| 500 | 6.97 µs | **6.42 µs** | -7.8% ↑ |
+| 1 000 | 13.9 µs | **12.8 µs** | -7.6% ↑ |
 
 > Resonance search finds the best experiential match for an incoming token.
-> Fast even at 50K traces because of parallel search above 512-trace threshold.
+> Fast even at large trace counts due to parallel search above the 512-trace threshold.
 
 ### Core structures (64-byte aligned, repr(C))
 
-| Structure | Time | Δ |
-|-----------|------|---|
-| Token::new | **17.8 ns** | -75% |
-| Token copy (Copy trait) | **24.6 ns** | -69% |
-| Event::new | **19.3 ns** | -72% |
-| Connection::default | **16.5 ns** | -76% |
+Token, Connection, Event are all exactly 64 bytes — one cache line each.
 
-> Token, Connection, Event are all exactly 64 bytes — one cache line each.
-> Numbers dropped a lot vs stored baseline because the stored baseline was old.
+| Structure | v14 |
+|-----------|-----|
+| Token::new | **17.8 ns** |
+| Token copy (Copy trait) | **24.6 ns** |
+| Event::new | **19.3 ns** |
+| Connection::default | **16.5 ns** |
 
 ### Over-Domain Layer (runs every tick, reads state, emits UCL commands)
 
-| Scenario | Before | After | Δ |
-|----------|--------|-------|---|
-| FrameWeaver disabled (overhead only) | ~32 µs | **21.9 µs** | -32% |
-| FrameWeaver + 5 MAYA patterns | ~42 µs | **27.4 µs** | -34% |
-| FrameWeaver + 20 MAYA patterns | ~69 µs | **46.8 µs** | -32% |
+| Scenario | v14 | v15 |
+|----------|-----|-----|
+| FrameWeaver disabled | 21.9 µs | **22.8 µs** |
+| FrameWeaver + 5 MAYA patterns | 27.4 µs | **30.1 µs** |
+| FrameWeaver + 20 MAYA patterns | 46.8 µs | **57.4 µs** |
+| inject_loaded / after 1000 ticks | 41.3 µs | **30.1 µs** (-27% ↑) |
 
 ### Spatial index (SpatialHashGrid)
 
-| Tokens | After | Δ |
-|--------|-------|---|
-| rebuild / 10 000 | 60.4 µs | -23% |
-| rebuild / 1 000 000 | **7.93 ms** | -22% |
-| find_neighbors / 1 000 tokens | 1.33 µs | ~ |
-
-### Notable regressions (under observation)
-
-| Benchmark | Δ | Comment |
-|-----------|---|---------|
-| domain_detail_snapshot / 10tok+50conn | +46% | Likely measurement noise — same bench at 50tok+250conn improved -54% |
-| inject_loaded / after 1000 ticks + 200 tok | +26% | Warmed-up state with dense membrane transforms |
-| Shell::reconcile_batch / 10 items | +9% | Within noise threshold |
+| | v14 | v15 |
+|--|-----|-----|
+| rebuild / 10 000 | 60.4 µs | — |
+| rebuild / 1 000 000 | 7.93 ms | — |
+| find_neighbors / 1 000 | 1.33 µs | **990.7 ns** (-25% ↑) |
 
 ---
 
 ## Test suite
 
 ```
-cargo test --workspace --features telegram,opensearch,serde,adapters
-→ 1 779 tests, 0 failed
+cargo test --workspace --all-features
+→ 1 816 tests, 0 failed  (v15, 2026-06-14)
 ```
 
 ---
