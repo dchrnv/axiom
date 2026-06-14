@@ -1,7 +1,69 @@
 # Axiom — Отложенные задачи
 
-**Версия:** 85.0
-**Обновлён:** 2026-06-13
+**Версия:** 86.0
+**Обновлён:** 2026-06-14
+
+---
+
+## axiom-experience
+
+### STORE-OPT-03 — SoA внутри FatigueStore
+
+**Где:** `crates/axiom-experience/src/fatigue_store.rs`
+
+Сейчас `FatigueStore` хранит `[SubsystemFatigue; 9]` — AoS (Array of Structs):
+```
+память: load0 debt0 load1 debt1 load2 debt2 ...  (72 байта)
+```
+
+Переход на SoA:
+```rust
+pub struct FatigueStore {
+    activation_loads: [f32; 9],
+    recovery_debts:   [f32; 9],
+}
+```
+
+`apply_to_weights` читает только `activation_loads` — 36 байт вместо 72 в cache.
+Каждый массив помещается в полкэш-линии, без захвата `recovery_debts`.
+
+**Когда:** когда `apply_to_weights` станет измеримым hotspot (сейчас не является).
+При расширении числа подсистем >16 — пересмотреть вместе со STORE-OPT-04.
+
+---
+
+### STORE-OPT-04 — SoA по колонкам весов + SIMD scan в SutraStore
+
+**Где:** `crates/axiom-experience/src/sutra_store.rs`
+
+Сейчас `SutraStore` — `HashMap<u32, SutraRecord>` где `SutraRecord.profile.weights: [u8; 9]`.
+Агрегатные запросы (dominant_primary, frames_with_primary) итерируют по всем записям.
+
+SoA по колонкам весов:
+```rust
+pub struct SutraStoreSoA {
+    sutra_ids:    Vec<u32>,
+    primary:      Vec<SubsystemId>,   // колонка для scan
+    col_writing:  Vec<u8>,            // колонка весов writing
+    col_math:     Vec<u8>,
+    // ...N колонок по числу подсистем
+}
+```
+
+**Выигрыш:**
+- `dominant_primary()` → SIMD scan по `primary: Vec<SubsystemId>` (contiguous, vectorizable)
+- `frames_with_primary(sub)` → один проход по колонке, без random access в HashMap
+- При 1000+ sutras: column scan с AVX2/AVX-512 vs HashMap iteration
+
+**Трейдофф:** `get_profile(sutra_id)` требует `binary_search` вместо O(1).
+Оправдано только когда агрегатные запросы горячее точечного доступа.
+
+**Когда:** когда `SutraStore` регулярно содержит >500 записей и `dominant_primary()`
+попадает в профиль как hotspot. Сейчас Frame-профилей ~10-20. Revisit после
+production-прогона с реальным корпусом.
+
+**Why:** система не останется в текущем масштабе — при тысячах Frame-анкеров
+column layout + SIMD = качественный скачок производительности агрегатов.
 
 ---
 
