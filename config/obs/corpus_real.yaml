@@ -1,0 +1,33 @@
+# corpus_real.yaml — реальный текстовый корпус (CORPUS-TD-01)
+#
+# Цель: проверить реальную точность TextPerceptor на несинтетических текстах
+# и накопить training_data.jsonl для NEURAL-TD-01 (нужно ≥10K примеров).
+#
+# Запуск: ./target/release/axiom-observe config/obs/corpus_real.yaml obs_out config/anchors
+#
+# Добавление текстов: положить .txt файл в corpora/<subsystem>/ — подхватится автоматически.
+
+ticks_total: 300000
+snapshot_every: 3000
+shards: 4
+inject_every_default: 200
+inject_count_default: 300
+
+texts_dir:
+  - path: ../../corpora/writing
+    subsystem: writing
+
+  - path: ../../corpora/mathematics
+    subsystem: mathematics
+
+  - path: ../../corpora/logic
+    subsystem: logic
+
+  - path: ../../corpora/time
+    subsystem: time
+
+  - path: ../../corpora/values
+    subsystem: values
+
+  - path: ../../corpora/morality
+    subsystem: morality

@@ -9,6 +9,7 @@
 
 pub mod dataset;
 pub mod markdown;
+pub mod seed;
 
 use std::path::Path;
 use std::sync::Arc;

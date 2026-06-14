@@ -24,6 +24,9 @@ pub fn split(corpus: &Corpus, n: usize) -> Vec<Corpus> {
             snapshot_every: corpus.snapshot_every,
             max_tokens_per_domain: corpus.max_tokens_per_domain,
             shards: 1,
+            inject_every_default: corpus.inject_every_default,
+            inject_count_default: corpus.inject_count_default,
+            texts_dir: Vec::new(),
             texts,
         })
         .collect()
