@@ -85,7 +85,7 @@ pub enum MLEngine {
     /// Real ONNX (только при feature = "onnx")
     #[cfg(feature = "onnx")]
     Real {
-        model: Box<dyn tract_onnx::prelude::Runnable>,
+        model: tract_onnx::prelude::TypedRunnableModel<tract_onnx::prelude::TypedModel>,
         input_size: usize,
         output_size: usize,
     },
@@ -122,7 +122,7 @@ impl MLEngine {
                 .map_err(|e| MLError::LoadFailed(e.to_string()))?;
             // Input/output sizes would be derived from model facts here
             Ok(MLEngine::Real {
-                model: Box::new(model),
+                model,
                 input_size: 0, // populated from model.input_fact(0)
                 output_size: 0,
             })
@@ -165,7 +165,7 @@ impl MLEngine {
                         got: input.len(),
                     });
                 }
-                let tensor = tract_ndarray::Array::from_shape_vec(
+                let tensor: tract_onnx::prelude::Tensor = tract_ndarray::Array::from_shape_vec(
                     tract_ndarray::IxDyn(&[1, input.len()]),
                     input.to_vec(),
                 )

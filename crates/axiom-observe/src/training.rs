@@ -95,7 +95,7 @@ impl TrainingExample {
         zscore_inplace(&mut features);
 
         // Avg depths по октантам из AxialEvaluator depth store
-        let avg_depths = cr.depth_store().avg_depths();
+        let avg_depths = cr.sutra_store().avg_depths();
 
         // Teacher: веса реактивации = насколько каждый октант "мелкий"
         let mut reactivation_weights = [0.0f32; 8];
@@ -111,7 +111,7 @@ impl TrainingExample {
 
         // Метаданные
         let dynamics = cr.activity_dynamics();
-        let dominant_subsystem = cr.profile_store().dominant_primary_as_u8().unwrap_or(0);
+        let dominant_subsystem = cr.sutra_store().dominant_primary_as_u8().unwrap_or(0);
         let dominant_octant = engine.axial_evaluator.storage().store()
             .most_common_octant().unwrap_or(0);
 

@@ -179,7 +179,7 @@ impl ObsRunner {
                     let detected = self
                         .engine
                         .context_recognizer
-                        .profile_store()
+                        .sutra_store()
                         .dominant_primary_as_u8();
 
                     let exp_traces = self.engine.ashti.experience().trace_count();
@@ -270,8 +270,7 @@ impl ObsRunner {
     fn capture_snapshot(&mut self, tick: u64) -> TickSnapshot {
         let storage = self.engine.axial_evaluator.storage();
         let cr = &self.engine.context_recognizer;
-        let profile_store = cr.profile_store();
-        let depth_store = cr.depth_store();
+        let sutra_store = cr.sutra_store();
         let emergent_store = self.engine.neural_advisor.emergent_store();
 
         let experience_traces = self.engine.ashti.experience().trace_count();
@@ -286,11 +285,11 @@ impl ObsRunner {
             frame_count: storage.store().frame_count(),
             total_evaluations: storage.store().total_evaluations(),
             total_conflicts: storage.total_conflicts as usize,
-            profile_count: profile_store.len(),
-            dominant_subsystem: profile_store.dominant_primary_as_u8(),
+            profile_count: sutra_store.profile_len(),
+            dominant_subsystem: sutra_store.dominant_primary_as_u8(),
             dominant_octant: storage.store().most_common_octant(),
-            depth_store_len: depth_store.len(),
-            avg_depths: depth_store.avg_depths(),
+            depth_store_len: sutra_store.depth_len(),
+            avg_depths: sutra_store.avg_depths(),
             emergent_pending: emergent_store.get_pending().count(),
             emergent_approved: emergent_store.get_approved().count(),
             experience_traces,
