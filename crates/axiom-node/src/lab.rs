@@ -211,26 +211,28 @@ impl LabHandle {
         let root = self.repo_root.to_string_lossy().to_string();
         match job {
             "obs" => {
-                let c = corpus.unwrap_or_else(|| "config/obs/corpus_showcase.yaml".to_string());
+                // Синтетика — через showcase.sh, собирается SHOWCASE.md
                 Some(vec![
-                    format!("{root}/target/release/axiom-observe"),
-                    c,
-                    "showcase/obs_out".to_string(),
-                    "config".to_string(),
+                    "bash".to_string(),
+                    "-c".to_string(),
+                    format!("AXIOM_CORPUS=config/obs/corpus_showcase.yaml {root}/scripts/showcase.sh --obs-only"),
                 ])
             }
             "obs_quick" => Some(vec![
+                // Быстрый прогон — прямой вызов axiom-observe, результат в obs_out/
                 format!("{root}/target/release/axiom-observe"),
                 "config/obs/corpus_mixed.yaml".to_string(),
-                "showcase/obs_out".to_string(),
+                "obs_out".to_string(),
                 "config".to_string(),
             ]),
-            "obs_real" => Some(vec![
-                format!("{root}/target/release/axiom-observe"),
-                "config/obs/corpus_real.yaml".to_string(),
-                "showcase/obs_out".to_string(),
-                "config".to_string(),
-            ]),
+            "obs_real" => {
+                // Реальные тексты — через showcase.sh, собирается SHOWCASE.md
+                Some(vec![
+                    "bash".to_string(),
+                    "-c".to_string(),
+                    format!("AXIOM_CORPUS=config/obs/corpus_real.yaml {root}/scripts/showcase.sh --obs-only"),
+                ])
+            }
             "bench_hot" => Some(vec![
                 "cargo".to_string(),
                 "bench".to_string(),
