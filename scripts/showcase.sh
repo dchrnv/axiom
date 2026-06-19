@@ -154,7 +154,16 @@ HW_RUSTC=$(rustc --version 2>/dev/null || echo "?")
 
   if [ -f "$OBS_OUT/report.md" ]; then
     TICKS=$(grep -oE "ticks_total: [0-9]+" "$CORPUS" | awk '{print $2}' || echo "?")
-    TEXTS=$(grep -c "^  - id:" "$CORPUS" || echo "?")
+    # Поддержка обоих форматов: inline texts (- id:) и texts_dir (- path:)
+    TEXTS_INLINE=$(grep -c "^  - id:" "$CORPUS" 2>/dev/null || echo "0")
+    TEXTS_DIR=$(grep -c "^  - path:" "$CORPUS" 2>/dev/null || echo "0")
+    if [ "$TEXTS_INLINE" -gt 0 ]; then
+      TEXTS="$TEXTS_INLINE (inline)"
+    elif [ "$TEXTS_DIR" -gt 0 ]; then
+      TEXTS="$TEXTS_DIR dirs (texts_dir)"
+    else
+      TEXTS="?"
+    fi
     echo "| Parameter | Value |"
     echo "|-----------|-------|"
     echo "| Engine ticks | $TICKS |"

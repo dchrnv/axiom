@@ -495,9 +495,14 @@ All measurements: release build, Criterion 0.5, Freedesktop SDK 25.08 (Flatpak r
 | Parameter | Value |
 |-----------|-------|
 | Engine ticks | 300000 |
-| Corpus texts | 0
-? |
-| Subsystems covered | mathematics · writing · logic · music · time · values · morality · abstractions · dilemmas |
+| Corpus | corpus_real.yaml — 7 dirs (texts_dir) · 17 файлов |
+| Per-text accuracy | **72.3%** (16069 / 22215) |
+| Subsystems 100% | mathematics · logic · values · writing (essay/narrative) · time (duration) · morality (haidt/dilemma) |
+| Subsystems <100% | chekhov_style · combinatorics · deontology · chronology · narrative_structure |
+| Dilemmas resolved | **64** (active: 8) |
+| Frames | 8 · ShellSim 0.563 |
+| Meta dominant | meta_perception |
+| Test suite | **1793 passed · 0 failed** · 8 ignored (2026-06-19) |
 
 Criterion HTML reports: `target/criterion/`  
 Raw bench logs: `showcase/bench_out/`  

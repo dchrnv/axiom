@@ -195,8 +195,8 @@ Token, Connection, Event are all exactly 64 bytes — one cache line each.
 ## Test suite
 
 ```
-cargo test --workspace --all-features
-→ 1 816 tests, 0 failed  (v15, 2026-06-14)
+cargo test --workspace
+→ 1 793 passed · 0 failed · 8 ignored  (v16, 2026-06-19)
 ```
 
 ---

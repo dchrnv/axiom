@@ -19,6 +19,8 @@
 
 **v16 = исправлен путь к якорям в showcase (config/anchors → config), удалены дублирующиеся паттерны в decomposition_table.rs**
 
+**Test suite v16:** `cargo test --workspace` → **1793 passed · 0 failed · 8 ignored** (2026-06-19)
+
 ---
 
 ## История версий
