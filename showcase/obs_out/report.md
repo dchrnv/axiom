@@ -11,7 +11,7 @@
 | Metric | Value |
 |---|---|
 | Frames | 7 |
-| Total evaluations | 21 |
+| Total evaluations | 7 |
 | Total conflicts | 0 |
 | Profile count | 7 |
 | Dominant subsystem | 4 |
@@ -30,7 +30,7 @@
 | Avg shell similarity | 0.743 |
 | Dilemmas active | 0 |
 | Dilemmas resolved | 8 |
-| Meta dominant | meta_synthesis |
+| Meta dominant | meta_reflection |
 
 ## Experience Trace Growth
 
@@ -181,7 +181,7 @@
 - Average coherence: 0.250
 - Min coherence: 0.250
 - Max coherence: 0.250
-- Reflex hits: 7578 / 7600
+- Reflex hits: 7571 / 7600
 - Multi-pass events: 7600 / 7600
 - Per-text accuracy: 7600 / 7600 (100.0%)
 
@@ -193,112 +193,112 @@ Octants above depth threshold (≥3000): O7, O8
 
 ⚠ 7 emergent candidate(s) pending — not yet above approval threshold.
 
-Conflict rate: 0.0% (0 / 21 evaluations)
+Conflict rate: 0.0% (0 / 7 evaluations)
 
 ## V6 Activity Dynamics
 
 | Tick | Fill | Persistence | Entropy | Oscillation | Cascade | Fatigue | Meta | Signatures |
 |---|---|---|---|---|---|---|---|---|
 | 0 | 1 | 0.00 | 0.00 | 0.00 | 0.00 | 1 | — | Uncertain |
-| 2000 | 16 | 0.98 | 0.00 | 0.00 | 0.00 | 2 | meta_synthesis | Steady |
-| 4000 | 16 | 0.70 | 0.23 | 0.07 | 0.00 | 3 | meta_synthesis | Steady, Diverging |
-| 6000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 8000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 10000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 12000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 14000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 16000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 18000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 20000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 22000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 24000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 26000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 28000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 30000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 32000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 34000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 36000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 38000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 40000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 42000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 44000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 46000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 48000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 50000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 52000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 54000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 56000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 58000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 60000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 62000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 64000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 66000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 68000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 70000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 72000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 74000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 76000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 78000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 80000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 82000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 84000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 86000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 88000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 90000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 92000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 94000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 96000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 98000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 100000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 102000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 104000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 106000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 108000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 110000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 112000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 114000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_synthesis | Steady |
-| 116000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 118000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 120000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 122000 | 16 | 0.47 | -0.03 | 0.07 | 0.00 | 3 | meta_synthesis | Steady |
-| 124000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 126000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 128000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 130000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 132000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 134000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 136000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 138000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 140000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 142000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 144000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 146000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 148000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 150000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 152000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 154000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 156000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 158000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 160000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 162000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 164000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 166000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 168000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 170000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 172000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 174000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 176000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 178000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 180000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 182000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 184000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 186000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 188000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 190000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 192000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 194000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 196000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 198000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_synthesis | Steady |
+| 2000 | 16 | 0.98 | 0.00 | 0.00 | 0.00 | 2 | meta_reflection | Steady |
+| 4000 | 16 | 0.70 | 0.23 | 0.07 | 0.00 | 3 | meta_reflection | Steady, Diverging |
+| 6000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 8000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 10000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 12000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 14000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 16000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 18000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 20000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 22000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 24000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 26000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 28000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 30000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 32000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 34000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 36000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 38000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 40000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 42000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 44000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 46000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 48000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 50000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 52000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 54000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 56000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 58000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 60000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 62000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 64000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 66000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 68000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 70000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 72000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 74000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 76000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 78000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 80000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 82000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 84000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 86000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 88000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 90000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 92000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 94000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 96000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 98000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 100000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 102000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 104000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 106000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 108000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 110000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 112000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 114000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 116000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 118000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 120000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 122000 | 16 | 0.47 | -0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 124000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 126000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 128000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 130000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 132000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 134000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 136000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 138000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 140000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 142000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 144000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 146000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 148000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 150000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 152000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 154000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 156000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 158000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 160000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 162000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 164000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 166000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 168000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 170000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 172000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 174000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 176000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 178000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 180000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 182000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 184000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 186000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 188000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 190000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 192000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 194000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 196000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 198000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
 
 ## Composite Co-activation Suspects (final)
 
@@ -306,7 +306,7 @@ None detected.
 
 ## Meta-subsystem Activations (final)
 
-Active: 3  |  Dominant: meta_synthesis
+Active: 3  |  Dominant: meta_reflection
 
 ## Dilemmas (DilemmaDetector V2.0)
 

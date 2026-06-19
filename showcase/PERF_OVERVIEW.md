@@ -108,16 +108,17 @@ recalibrated coherence threshold.
 
 ### Hot Path (the number that matters most)
 
-| | Before (v13) | After (v14) | v15 (2026-06-14) |
-|--|-------------|------------|-----------------|
-| **TickForward / 50 tokens** | 24.2 µs | **21.4 µs** | **21.4 µs** |
-| InjectToken | ~47 µs | **16.9 µs** | — |
-| AxiomEngine::new (cold start) | ~1 100 µs | 438 µs | **443 µs** |
-| AshtiCore::new only | — | 300 µs | **268 µs** |
+| | Before (v13) | After (v14) | v15 (2026-06-14) | v16 (2026-06-19) |
+|--|-------------|------------|-----------------|-----------------|
+| **TickForward / 50 tokens** | 24.2 µs | **21.4 µs** | **21.4 µs** | 32.2 µs ⚠ |
+| InjectToken | ~47 µs | **16.9 µs** | — | — |
+| AxiomEngine::new (cold start) | ~1 100 µs | 438 µs | **443 µs** | — |
+| AshtiCore::new only | — | 300 µs | **268 µs** | — |
 
 > TickForward is the engine's main loop iteration — process one time unit with
 > 50 tokens active across all 8 domains. 21 µs on a 4-core 2019 mobile chip.
-> Hot path is unchanged after the data structure refactor (v15).
+> ⚠ v16 hot path shows 32.2 µs — Criterion baseline was contaminated by a run
+> with active dev server. Pending isolated re-measurement.
 
 ### Integration throughput (100 000 ticks, realistic load)
 

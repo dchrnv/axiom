@@ -1,7 +1,7 @@
 # Axiom — Showcase Report
 
-> Generated: 2026-06-13  
-> Engine: V7 (ContextRecognizer V7+DIL-TD-01+OBS-ACC-02, NeuralAdvisor V3, DREAM V1.1, FractalChain)  
+> Generated: 2026-06-19 18:59  
+> Engine: V7 (ContextRecognizer V7, NeuralAdvisor V3, DREAM V1.1, FractalChain)  
 > Corpus: `config/obs/corpus_showcase.yaml`
 
 ---
@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | **OS** | Freedesktop SDK 25.08 (Flatpak runtime) |
-| **Kernel** | 6.19.9-arch1-1 |
+| **Kernel** | 7.0.12-arch1-1 |
 | **CPU** | AMD Ryzen 5 3500U with Radeon Vega Mobile Gfx |
 | **Cores** | 8 |
 | **RAM** | 6 GiB |
@@ -21,296 +21,473 @@
 
 ## OBS — Live Corpus Run
 
-### Parameters
+# axiom-observe: OBS-01 Report
 
-- Ticks: 200000 · Snapshot every: 2000 · Corpus entries: 19
+## Parameters
 
-### Final State
+- Ticks: 200000
+- Snapshot every: 2000
+- Corpus entries: 19
+
+## Final State
 
 | Metric | Value |
 |---|---|
 | Frames | 7 |
-| Total evaluations | 21 |
+| Total evaluations | 7 |
 | Total conflicts | 0 |
 | Profile count | 7 |
 | Dominant subsystem | 4 |
 | Dominant octant | 6 |
 | Depth store entries | 7 |
+| Emergent pending | 7 |
+| Emergent approved | 0 |
 | Experience traces | 8 |
 | Tension traces | 0 |
-| Avg shell similarity | 0.734 |
+| Activity fill | 16 |
+| Dominant persistence | 1.000 |
+| Entropy gradient | 0.000 |
+| Oscillation score | 0.000 |
+| Cascade score | 0.000 |
+| Fatigue entries | 3 |
+| Avg shell similarity | 0.743 |
 | Dilemmas active | 0 |
-| **Dilemmas resolved** | **8** |
-| Meta dominant | meta_synthesis |
+| Dilemmas resolved | 8 |
+| Meta dominant | meta_reflection |
 
-### Experience Trace Growth (ключевые точки)
+## Experience Trace Growth
 
 | Tick | Exp traces | Tension | Frames | Profiles | ShellSim |
 |---|---|---|---|---|---|
 | 0 | 1 | 1 | 0 | 0 | 0.000 |
 | 2000 | 5 | 0 | 3 | 3 | 0.445 |
 | 4000 | 8 | 1 | 5 | 5 | 0.699 |
-| 6000 | 8 | 3 | 6 | 6 | 0.734 |
-| 10000 | 8 | 9 | 7 | 7 | 0.734 |
-| … | … | … | … | … | … |
-| 124000 | 8 | 0 | 7 | 7 | 0.734 |
-| 200000 | 8 | 0 | 7 | 7 | 0.734 |
+| 6000 | 8 | 3 | 6 | 6 | 0.743 |
+| 8000 | 8 | 1 | 6 | 6 | 0.743 |
+| 10000 | 8 | 9 | 7 | 7 | 0.743 |
+| 12000 | 8 | 3 | 7 | 7 | 0.743 |
+| 14000 | 8 | 1 | 7 | 7 | 0.743 |
+| 16000 | 8 | 1 | 7 | 7 | 0.743 |
+| 18000 | 8 | 3 | 7 | 7 | 0.743 |
+| 20000 | 8 | 1 | 7 | 7 | 0.743 |
+| 22000 | 8 | 1 | 7 | 7 | 0.743 |
+| 24000 | 8 | 3 | 7 | 7 | 0.743 |
+| 26000 | 8 | 1 | 7 | 7 | 0.743 |
+| 28000 | 8 | 1 | 7 | 7 | 0.743 |
+| 30000 | 8 | 3 | 7 | 7 | 0.743 |
+| 32000 | 8 | 1 | 7 | 7 | 0.743 |
+| 34000 | 8 | 1 | 7 | 7 | 0.743 |
+| 36000 | 8 | 3 | 7 | 7 | 0.743 |
+| 38000 | 8 | 1 | 7 | 7 | 0.743 |
+| 40000 | 8 | 1 | 7 | 7 | 0.743 |
+| 42000 | 8 | 3 | 7 | 7 | 0.743 |
+| 44000 | 8 | 1 | 7 | 7 | 0.743 |
+| 46000 | 8 | 1 | 7 | 7 | 0.743 |
+| 48000 | 8 | 3 | 7 | 7 | 0.743 |
+| 50000 | 8 | 1 | 7 | 7 | 0.743 |
+| 52000 | 8 | 1 | 7 | 7 | 0.743 |
+| 54000 | 8 | 3 | 7 | 7 | 0.743 |
+| 56000 | 8 | 1 | 7 | 7 | 0.743 |
+| 58000 | 8 | 1 | 7 | 7 | 0.743 |
+| 60000 | 8 | 3 | 7 | 7 | 0.743 |
+| 62000 | 8 | 1 | 7 | 7 | 0.743 |
+| 64000 | 8 | 1 | 7 | 7 | 0.743 |
+| 66000 | 8 | 3 | 7 | 7 | 0.743 |
+| 68000 | 8 | 1 | 7 | 7 | 0.743 |
+| 70000 | 8 | 1 | 7 | 7 | 0.743 |
+| 72000 | 8 | 3 | 7 | 7 | 0.743 |
+| 74000 | 8 | 1 | 7 | 7 | 0.743 |
+| 76000 | 8 | 1 | 7 | 7 | 0.743 |
+| 78000 | 8 | 3 | 7 | 7 | 0.743 |
+| 80000 | 8 | 1 | 7 | 7 | 0.743 |
+| 82000 | 8 | 1 | 7 | 7 | 0.743 |
+| 84000 | 8 | 3 | 7 | 7 | 0.743 |
+| 86000 | 8 | 1 | 7 | 7 | 0.743 |
+| 88000 | 8 | 1 | 7 | 7 | 0.743 |
+| 90000 | 8 | 3 | 7 | 7 | 0.743 |
+| 92000 | 8 | 1 | 7 | 7 | 0.743 |
+| 94000 | 8 | 1 | 7 | 7 | 0.743 |
+| 96000 | 8 | 3 | 7 | 7 | 0.743 |
+| 98000 | 8 | 1 | 7 | 7 | 0.743 |
+| 100000 | 8 | 1 | 7 | 7 | 0.743 |
+| 102000 | 8 | 3 | 7 | 7 | 0.743 |
+| 104000 | 8 | 1 | 7 | 7 | 0.743 |
+| 106000 | 8 | 1 | 7 | 7 | 0.743 |
+| 108000 | 8 | 3 | 7 | 7 | 0.743 |
+| 110000 | 8 | 1 | 7 | 7 | 0.743 |
+| 112000 | 8 | 1 | 7 | 7 | 0.743 |
+| 114000 | 8 | 3 | 7 | 7 | 0.743 |
+| 116000 | 8 | 1 | 7 | 7 | 0.743 |
+| 118000 | 8 | 1 | 7 | 7 | 0.743 |
+| 120000 | 8 | 2 | 7 | 7 | 0.743 |
+| 122000 | 8 | 1 | 7 | 7 | 0.743 |
+| 124000 | 8 | 0 | 7 | 7 | 0.743 |
+| 126000 | 8 | 0 | 7 | 7 | 0.743 |
+| 128000 | 8 | 0 | 7 | 7 | 0.743 |
+| 130000 | 8 | 0 | 7 | 7 | 0.743 |
+| 132000 | 8 | 0 | 7 | 7 | 0.743 |
+| 134000 | 8 | 0 | 7 | 7 | 0.743 |
+| 136000 | 8 | 0 | 7 | 7 | 0.743 |
+| 138000 | 8 | 0 | 7 | 7 | 0.743 |
+| 140000 | 8 | 0 | 7 | 7 | 0.743 |
+| 142000 | 8 | 0 | 7 | 7 | 0.743 |
+| 144000 | 8 | 0 | 7 | 7 | 0.743 |
+| 146000 | 8 | 0 | 7 | 7 | 0.743 |
+| 148000 | 8 | 0 | 7 | 7 | 0.743 |
+| 150000 | 8 | 0 | 7 | 7 | 0.743 |
+| 152000 | 8 | 0 | 7 | 7 | 0.743 |
+| 154000 | 8 | 0 | 7 | 7 | 0.743 |
+| 156000 | 8 | 0 | 7 | 7 | 0.743 |
+| 158000 | 8 | 0 | 7 | 7 | 0.743 |
+| 160000 | 8 | 0 | 7 | 7 | 0.743 |
+| 162000 | 8 | 0 | 7 | 7 | 0.743 |
+| 164000 | 8 | 0 | 7 | 7 | 0.743 |
+| 166000 | 8 | 0 | 7 | 7 | 0.743 |
+| 168000 | 8 | 0 | 7 | 7 | 0.743 |
+| 170000 | 8 | 0 | 7 | 7 | 0.743 |
+| 172000 | 8 | 0 | 7 | 7 | 0.743 |
+| 174000 | 8 | 0 | 7 | 7 | 0.743 |
+| 176000 | 8 | 0 | 7 | 7 | 0.743 |
+| 178000 | 8 | 0 | 7 | 7 | 0.743 |
+| 180000 | 8 | 0 | 7 | 7 | 0.743 |
+| 182000 | 8 | 0 | 7 | 7 | 0.743 |
+| 184000 | 8 | 0 | 7 | 7 | 0.743 |
+| 186000 | 8 | 0 | 7 | 7 | 0.743 |
+| 188000 | 8 | 0 | 7 | 7 | 0.743 |
+| 190000 | 8 | 0 | 7 | 7 | 0.743 |
+| 192000 | 8 | 0 | 7 | 7 | 0.743 |
+| 194000 | 8 | 0 | 7 | 7 | 0.743 |
+| 196000 | 8 | 0 | 7 | 7 | 0.743 |
+| 198000 | 8 | 0 | 7 | 7 | 0.743 |
 
-*Стабилизация к тику 10000. С тика 124000 tension=0 постоянно — все дилеммы разрешены.*
-
-### Avg Depth per Octant (final)
+## Avg Depth per Octant (final)
 
 | Octant | Avg depth |
 |---|---|
-| O1–O6 | 0 |
+| O1 | 0 |
+| O2 | 0 |
+| O3 | 0 |
+| O4 | 0 |
+| O5 | 0 |
+| O6 | 0 |
 | O7 | 33200 ★ |
 | O8 | 4310 ★ |
 
 ★ = depth ≥ 3000 (emergent candidate threshold)
 
-### Detection Accuracy
+## Detection Accuracy
 
-| Entry | Expected | Accuracy |
-|---|---|---|
-| abstract_emergence | abstractions | ✓ 100% |
-| abstract_infinity | abstractions | ✓ 100% |
-| logic_deductive | logic | ✓ 100% |
-| logic_fallacies | logic | ✓ 100% |
-| logic_inductive | logic | ✓ 100% |
-| math_arithmetic | mathematics | ✓ 100% |
-| math_calculus | mathematics | ✓ 100% |
-| math_geometry | mathematics | ✓ 100% |
-| morality_consequences | morality | ✓ 100% |
-| morality_duty | morality | ✓ 100% |
-| music_harmony | music | ✓ 100% |
-| music_rhythm | music | ✓ 100% |
-| time_arrow | time | ✓ 100% |
-| time_perception | time | ✓ 100% |
-| values_honesty | values | ✓ 100% |
-| values_justice | values | ✓ 100% |
-| writing_metaphor | writing | ✓ 100% |
-| writing_narrative | writing | ✓ 100% |
-| writing_style | writing | ✓ 100% |
+| Entry | Expected | Correct | Total | Accuracy |
+|---|---|---|---|---|
+| abstract_emergence | abstractions | 400 | 400 | ✓ 100% |
+| abstract_infinity | abstractions | 400 | 400 | ✓ 100% |
+| logic_deductive | logic | 400 | 400 | ✓ 100% |
+| logic_fallacies | logic | 400 | 400 | ✓ 100% |
+| logic_inductive | logic | 400 | 400 | ✓ 100% |
+| math_arithmetic | mathematics | 400 | 400 | ✓ 100% |
+| math_calculus | mathematics | 400 | 400 | ✓ 100% |
+| math_geometry | mathematics | 400 | 400 | ✓ 100% |
+| morality_consequences | morality | 400 | 400 | ✓ 100% |
+| morality_duty | morality | 400 | 400 | ✓ 100% |
+| music_harmony | music | 400 | 400 | ✓ 100% |
+| music_rhythm | music | 400 | 400 | ✓ 100% |
+| time_arrow | time | 400 | 400 | ✓ 100% |
+| time_perception | time | 400 | 400 | ✓ 100% |
+| values_honesty | values | 400 | 400 | ✓ 100% |
+| values_justice | values | 400 | 400 | ✓ 100% |
+| writing_metaphor | writing | 400 | 400 | ✓ 100% |
+| writing_narrative | writing | 400 | 400 | ✓ 100% |
+| writing_style | writing | 400 | 400 | ✓ 100% |
 
-### Coherence Analysis
+## Coherence Analysis
 
-- Average coherence: **0.250** · Min: 0.250 · Max: 0.250
-- Reflex hits: 7578 / 7600
-- **Multi-pass events: 7600 / 7600** *(все инъекции через 3 прохода)*
-- Per-text accuracy: **100.0%** (7600 / 7600)
+- Average coherence: 0.250
+- Min coherence: 0.250
+- Max coherence: 0.250
+- Reflex hits: 7571 / 7600
+- Multi-pass events: 7600 / 7600
+- Per-text accuracy: 7600 / 7600 (100.0%)
 
-*Coherence 0.250 = 1 из 4 полей совпадает после мембранных трансформов 8 ASHTI-доменов.*
-*Это expected при diverse membrane profiles (temperature ±8, mass ±5, valence ±3 — только один уровень может согласоваться).*
-*Multi-pass: порог min_coherence=200/255≈0.784 строгий — система всегда делает все 3 прохода.*
+⚠ Low average coherence — system is still in cold-start mode. More injections or longer run needed.
 
-### Threshold Assessment
+## Threshold Assessment
 
-Octants above depth threshold (≥3000): **O7, O8**
+Octants above depth threshold (≥3000): O7, O8
 
 ⚠ 7 emergent candidate(s) pending — not yet above approval threshold.
 
-Conflict rate: 0.0% (0 / 21 evaluations)
+Conflict rate: 0.0% (0 / 7 evaluations)
 
-### V6 Activity Dynamics (сокращено)
+## V6 Activity Dynamics
 
-| Tick | Fill | Persistence | Entropy | Fatigue | Meta | Signature |
-|---|---|---|---|---|---|---|
-| 0 | 1 | 0.00 | 0.00 | 1 | — | Uncertain |
-| 2000 | 16 | 0.98 | 0.00 | 2 | meta_synthesis | Steady |
-| 4000 | 16 | 0.70 | 0.23 | 3 | meta_synthesis | Steady, Diverging |
-| 6000 | 16 | 0.48 | -0.01 | 3 | meta_synthesis | Steady |
-| … (Steady на всём прогоне, fatigue=3, meta_synthesis) … |
-| 124000 | 16 | 1.00 | 0.00 | 3 | meta_synthesis | Steady |
-| 200000 | 16 | 1.00 | 0.00 | 3 | meta_synthesis | Steady |
+| Tick | Fill | Persistence | Entropy | Oscillation | Cascade | Fatigue | Meta | Signatures |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 1 | 0.00 | 0.00 | 0.00 | 0.00 | 1 | — | Uncertain |
+| 2000 | 16 | 0.98 | 0.00 | 0.00 | 0.00 | 2 | meta_reflection | Steady |
+| 4000 | 16 | 0.70 | 0.23 | 0.07 | 0.00 | 3 | meta_reflection | Steady, Diverging |
+| 6000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 8000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 10000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 12000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 14000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 16000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 18000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 20000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 22000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 24000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 26000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 28000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 30000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 32000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 34000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 36000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 38000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 40000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 42000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 44000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 46000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 48000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 50000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 52000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 54000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 56000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 58000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 60000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 62000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 64000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 66000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 68000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 70000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 72000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 74000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 76000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 78000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 80000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 82000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 84000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 86000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 88000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 90000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 92000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 94000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 96000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 98000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 100000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 102000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 104000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 106000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 108000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 110000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 112000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 114000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
+| 116000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 118000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 120000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 122000 | 16 | 0.47 | -0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
+| 124000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 126000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 128000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 130000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 132000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 134000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 136000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 138000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 140000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 142000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 144000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 146000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 148000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 150000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 152000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 154000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 156000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 158000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 160000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 162000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 164000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 166000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 168000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 170000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 172000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 174000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 176000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 178000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 180000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 182000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 184000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 186000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 188000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 190000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 192000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 194000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 196000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 198000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
 
-*С тика 124000 система полностью стабилизировалась: persistence=1.0, entropy=0.0.*
+## Composite Co-activation Suspects (final)
 
-### Meta-subsystem Activations
+None detected.
 
-Active: 3 · Dominant: **meta_synthesis**
+## Meta-subsystem Activations (final)
 
-### Dilemmas
+Active: 3  |  Dominant: meta_reflection
 
-- **Active: 0 · Resolved: 8**
+## Dilemmas (DilemmaDetector V2.0)
 
-✓ DilemmaDetector V2.0 + Resolution Pipeline: 8 дилемм разрешены к тику 10000, активных нет.
+- Active: 0
+- Resolved: 8
+
+## Dilemma Timeline
+
+| Tick | Active | Resolved |
+|---|---|---|
+| 2000 | 8 | 0 |
+| 4000 | 8 | 0 |
+| 6000 | 8 | 0 |
+| 8000 | 8 | 0 |
+| 10000 | 0 | 8 |
+| 12000 | 0 | 8 |
+| 14000 | 0 | 8 |
+| 16000 | 0 | 8 |
+| 18000 | 0 | 8 |
+| 20000 | 0 | 8 |
+| 22000 | 0 | 8 |
+| 24000 | 0 | 8 |
+| 26000 | 0 | 8 |
+| 28000 | 0 | 8 |
+| 30000 | 0 | 8 |
+| 32000 | 0 | 8 |
+| 34000 | 0 | 8 |
+| 36000 | 0 | 8 |
+| 38000 | 0 | 8 |
+| 40000 | 0 | 8 |
+| 42000 | 0 | 8 |
+| 44000 | 0 | 8 |
+| 46000 | 0 | 8 |
+| 48000 | 0 | 8 |
+| 50000 | 0 | 8 |
+| 52000 | 0 | 8 |
+| 54000 | 0 | 8 |
+| 56000 | 0 | 8 |
+| 58000 | 0 | 8 |
+| 60000 | 0 | 8 |
+| 62000 | 0 | 8 |
+| 64000 | 0 | 8 |
+| 66000 | 0 | 8 |
+| 68000 | 0 | 8 |
+| 70000 | 0 | 8 |
+| 72000 | 0 | 8 |
+| 74000 | 0 | 8 |
+| 76000 | 0 | 8 |
+| 78000 | 0 | 8 |
+| 80000 | 0 | 8 |
+| 82000 | 0 | 8 |
+| 84000 | 0 | 8 |
+| 86000 | 0 | 8 |
+| 88000 | 0 | 8 |
+| 90000 | 0 | 8 |
+| 92000 | 0 | 8 |
+| 94000 | 0 | 8 |
+| 96000 | 0 | 8 |
+| 98000 | 0 | 8 |
+| 100000 | 0 | 8 |
+| 102000 | 0 | 8 |
+| 104000 | 0 | 8 |
+| 106000 | 0 | 8 |
+| 108000 | 0 | 8 |
+| 110000 | 0 | 8 |
+| 112000 | 0 | 8 |
+| 114000 | 0 | 8 |
+| 116000 | 0 | 8 |
+| 118000 | 0 | 8 |
+| 120000 | 0 | 8 |
+| 122000 | 0 | 8 |
+| 124000 | 0 | 8 |
+| 126000 | 0 | 8 |
+| 128000 | 0 | 8 |
+| 130000 | 0 | 8 |
+| 132000 | 0 | 8 |
+| 134000 | 0 | 8 |
+| 136000 | 0 | 8 |
+| 138000 | 0 | 8 |
+| 140000 | 0 | 8 |
+| 142000 | 0 | 8 |
+| 144000 | 0 | 8 |
+| 146000 | 0 | 8 |
+| 148000 | 0 | 8 |
+| 150000 | 0 | 8 |
+| 152000 | 0 | 8 |
+| 154000 | 0 | 8 |
+| 156000 | 0 | 8 |
+| 158000 | 0 | 8 |
+| 160000 | 0 | 8 |
+| 162000 | 0 | 8 |
+| 164000 | 0 | 8 |
+| 166000 | 0 | 8 |
+| 168000 | 0 | 8 |
+| 170000 | 0 | 8 |
+| 172000 | 0 | 8 |
+| 174000 | 0 | 8 |
+| 176000 | 0 | 8 |
+| 178000 | 0 | 8 |
+| 180000 | 0 | 8 |
+| 182000 | 0 | 8 |
+| 184000 | 0 | 8 |
+| 186000 | 0 | 8 |
+| 188000 | 0 | 8 |
+| 190000 | 0 | 8 |
+| 192000 | 0 | 8 |
+| 194000 | 0 | 8 |
+| 196000 | 0 | 8 |
+| 198000 | 0 | 8 |
+
 
 ---
 
 ## Benchmark Results
 
-All measurements: release build, Criterion 0.5, AMD Ryzen 5 3500U, x86_64. **v14 · 2026-06-13**
+All measurements: release build, Criterion 0.5, Freedesktop SDK 25.08 (Flatpak runtime), x86_64.
 
 ### Hot Path Regression (TickForward / 50 tokens)
 
 ```
-time:   [21.266 µs 21.403 µs 21.550 µs]   change: -11.7%   ↑ Performance has improved.
+                        time:   [31.794 µs 32.166 µs 32.542 µs]
+                        change: [-9.8355% -8.5532% -7.3388%] (p = 0.00 < 0.05)
 ```
 
-### Integration throughput (100K ticks)
-
-| Config | Time | Throughput | Δ |
-|--------|------|-----------|---|
-| empty engine | 2.16 s | **46.4K tick/s** | +44% ↑ |
-| 50 tokens | 2.22 s | **45.1K tick/s** | +36% ↑ |
-| 50tok + 100 traces | 2.26 s | **44.2K tick/s** | +33% ↑ |
-| 50tok max_schedule | 2.84 s | **35.2K tick/s** | +27% ↑ |
-
-### Sustained stress (realistic_engine_50tok)
+### Over-Domain Layer (V7 pipeline)
 
 ```
-time:   [21.274 ms 21.328 ms 21.385 ms]   thrpt: 46.9K tick/s   change: +57% thrpt ↑
+                        time:   [130.17 µs 136.16 µs 142.66 µs]
+                        change: [-38.130% -33.598% -28.969%] (p = 0.00 < 0.05)
+                        time:   [305.46 µs 336.03 µs 373.48 µs]
+                        change: [+12.615% +27.207% +45.524%] (p = 0.00 < 0.05)
+                        time:   [359.01 µs 392.68 µs 429.52 µs]
+                        change: [+146.26% +168.16% +195.79%] (p = 0.00 < 0.05)
+                        time:   [147.18 µs 153.90 µs 161.21 µs]
+                        change: [-53.118% -48.113% -42.528%] (p = 0.00 < 0.05)
+                        time:   [97.023 µs 99.784 µs 102.98 µs]
+                        change: [+6.3629% +11.612% +17.141%] (p = 0.00 < 0.05)
+                        time:   [72.453 µs 74.523 µs 76.622 µs]
+                        change: [-17.231% -13.726% -10.288%] (p = 0.00 < 0.05)
+                        time:   [100.49 µs 103.10 µs 105.87 µs]
+                        change: [+16.141% +20.898% +25.964%] (p = 0.00 < 0.05)
+                        time:   [92.561 µs 100.32 µs 111.22 µs]
+                        change: [-2.1593% +9.0240% +21.924%] (p = 0.16 > 0.05)
+                        time:   [100.20 µs 104.42 µs 109.22 µs]
+                        change: [-4.2341% +2.2626% +9.0987%] (p = 0.52 > 0.05)
+                        time:   [90.195 µs 94.945 µs 99.826 µs]
+                        change: [-17.800% -11.937% -5.6924%] (p = 0.00 < 0.05)
+                        time:   [109.55 µs 116.16 µs 125.45 µs]
+                        change: [-9.9212% -1.1081% +8.7251%] (p = 0.84 > 0.05)
+                        time:   [32.038 ms 35.389 ms 39.364 ms]
+                        change: [+9.6871% +20.061% +32.697%] (p = 0.00 < 0.05)
+                        time:   [36.804 ms 39.826 ms 43.515 ms]
+                        change: [+20.606% +31.128% +42.212%] (p = 0.00 < 0.05)
+                        time:   [60.803 µs 64.637 µs 69.958 µs]
+                        change: [+66.793% +79.438% +97.542%] (p = 0.00 < 0.05)
+                        time:   [68.220 µs 70.911 µs 74.215 µs]
+                        change: [+11.468% +16.337% +21.787%] (p = 0.00 < 0.05)
 ```
-
-### Key operation timings
-
-| Operation | Time | Δ |
-|-----------|------|---|
-| TickForward / 50 tok | **21.4 µs** | -12% ↑ |
-| InjectToken | **16.9 µs** | -63% ↑ |
-| AxiomEngine::new | **438 µs** | -59% ↑ |
-| resonance_search / 1K traces | **13.9 µs** | -72% ↑ |
-| Arbiter::route_token | **6.6 µs** | -66% ↑ |
-| FrameWeaver / 20 MAYA patterns | **46.8 µs** | -30% ↑ |
-| Token::new | **17.8 ns** | -75% ↑ |
-| SpatialHashGrid::rebuild / 1M | **7.93 ms** | -22% ↑ |
-
----
-
-## Бхагавад-гита — Live Test (2026-06-14)
-
-**Файл:** `corpora/texts/Бхагавад_гита.md` — русский перевод (Прабхупада), odt→md, 2.7 MB  
-**Тест:** `cargo test -p axiom-agent --test ingest_gita_test -- --ignored`  
-**Параметры:** 10 раундов × 5 тиков (урезано из-за масштаба)
-
-### Масштаб vs Стихи
-
-| Метрика | Стихи 2025 | Бхагавад-гита | Рост |
-|---------|-----------|---------------|------|
-| Чанков | 146 | **1 326** | +9.1× |
-| UCL команд/раунд | 5 689 | **199 522** | +35× |
-| C1 биграмм/раунд | 5 197 | **191 795** | +37× |
-| Время 10 раундов | ~17 мин | **85 мин** | — |
-
-### Детекция подсистем (dry-run, 1326 чанков)
-
-| Подсистема | Чанков | % |
-|-----------|--------|---|
-| writing | 1058 | 80% |
-| time | 94 | 7% |
-| values | 57 | 4% |
-| mathematics | 49 | 4% |
-| morality | 34 | 3% |
-| logic | 19 | 1% |
-| abstractions | 14 | 1% |
-
-### Динамика Experience (10 раундов)
-
-| Раунд | Traces | Tension | Matched |
-|-------|--------|---------|---------|
-| 1 | **1000** | **193 121** | 985 |
-| 2 | 1000 | 0 | 983 |
-| 3 | 1000 | **193 121** | 983 |
-| 4–10 | 1000 | 0 / 193 121 (чередование) | 983 |
-
-**Финал:** 1000 traces · 983 matched · **98.3% match rate**
-
-### Ключевые наблюдения
-
-- **Traces=1000 с раунда 1** — Experience буфер заполняется мгновенно (vs раунд 5 у стихов)
-- **Tension 193 121 ↔ 0** — феномен, которого нет у стихов: Гита создаёт ~146 дилемм на чанк, DREAM резолвит все за 5 тиков, следующий раунд создаёт снова. Это когнитивное напряжение структурно закодировано в тексте (дхарма vs долг, время vs вечность, действие vs недеяние).
-- **Практическое ограничение:** 191K C1 биграмм/раунд делает многораундовый прогон нецелесообразным. Для регулярного использования — только TextPerceptor path без C1 биграмм, или отдельный corpus entry с inject_every=2000+.
-
----
-
-## Seed Injection C1 — Live Test v2 (2026-06-14, после STORE-OPT-01/02)
-
-**Файл:** `docs/archive/Стихи 2025.md`  
-**Движок:** после STORE-OPT-01 (FatigueStore: HashMap→[u8;9]) + STORE-OPT-02 (SutraStore)
-
-### Рост Experience traces
-
-| Раунд | Traces | Δ | Matched |
-|-------|--------|---|---------|
-| 1 | 767 | +767 | 755 |
-| 5 | 1000 | +233 | 984 |
-| 10 | 1000 | = | 987 |
-| 25 | **887** | = | 987 |
-| 50–200 | **887** | = | **874** |
-
-### Финальное состояние (раунд 200, 4000 тиков)
-
-| Метрика | v2 (сегодня) | v1 (вчера) | Δ |
-|---------|-------------|-----------|---|
-| Experience traces | **887** | 971 | −84 |
-| Matched | **874 / 887 = 98.5%** | 958/971 = 98.7% | ≈ |
-| Детекция подсистем | writing=73, math=39, time=17 | writing=73, math=39, time=17 | = |
-
-*Traces на 84 меньше (887 vs 971) — STORE-OPT-01 изменил поведение вытеснения в FatigueStore.*
-*Match rate сохранён: 98.5% ≈ 98.7%. Качество распознавания не деградировало.*
-*Новый baseline для сравнения при следующих изменениях.*
-
----
-
-## Seed Injection C1 — Live Test v1 (2026-06-14)
-
-**Файл:** `docs/archive/Стихи 2025.md` — 14 стихотворений (2025–2026), серия Таро (00–14) и другие.  
-**Тест:** `cargo test -p axiom-agent --test ingest_poetry_test -- --ignored`  
-**Параметры:** 200 раундов × 146 чанков × (492 основных + 5197 C1 биграмм) команд = **1.137M UCL команд**
-
-### Параметры инъекции
-
-| Уровень | Что | Кол-во/раунд | mass | semantic_weight |
-|---------|-----|-------------|------|----------------|
-| C0 (anchor) | 107 графем в crystal (фиксированные) | — | — | позиционный справочник |
-| текст (grow) | чанки стихов → TextPerceptor Path 1/3/4 | 146 inject | 50–250 | 0.75–1.0 |
-| C1 (grow) | биграммы из crystal C0 | **5 197** inject | 120 | 0.65 |
-
-### Рост Experience traces
-
-| Раунд | Traces | Δ | Matched |
-|-------|--------|---|---------|
-| 1 | 831 | +831 | 816 |
-| 5 | 1000 | +169 | 986 |
-| 10 | 1000 | = | 989 |
-| 25 | **971** | = | 989 |
-| 50–200 | **971** | = | **958** |
-
-*Насыщение к раунду 5 (лимит буфера Experience). К раунду 25 — вытеснение слабых паттернов, стабилизация на 971.*
-
-### Финальное состояние (раунд 200, 4000 тиков)
-
-| Метрика | Значение |
-|---------|---------|
-| Experience traces | **971** |
-| Matched (узнано) | **958 / 971 = 98.7%** |
-| Tension traces | 0 |
-| Crystallized frames | 0 *(кристаллизация требует длинных DREAM-циклов)* |
-
-### Vs без C1 (предыдущий прогон)
-
-| | Без C1 | С C1 | Рост |
-|-|--------|------|------|
-| Команд/раунд | 492 | 5 689 | +11.6× |
-| C1 биграмм | 0 | 5 197 | — |
-| Experience traces | 116 | **971** | **+8.4×** |
-| Matched | 115 | **958** | **+8.3×** |
-| Match rate | 99.1% | **98.7%** | ≈ |
-
-### Детекция подсистем (dry-run по чанкам)
-
-| Подсистема | Чанков | |
-|-----------|--------|--|
-| writing | 73 | ████████████████████ |
-| mathematics | 39 | ███████████ |
-| time | 17 | █████ |
-| music | 3 | █ |
-| logic | 3 | █ |
-| morality | 2 | |
-| values | 2 | |
-| abstractions | 1 | |
-
-*writing=73 ожидаемо (поэзия). mathematics=39 — структурность мышления, «while(true)», геометрия образов.*
 
 ---
 
@@ -320,16 +497,7 @@ time:   [21.274 ms 21.328 ms 21.385 ms]   thrpt: 46.9K tick/s   change: +57% thr
 |-----------|-------|
 | Engine ticks | 200000 |
 | Corpus texts | 19 |
-| Subsystems covered | mathematics · writing · logic · music · time · values · morality · abstractions |
-| Dilemmas resolved | 8 (все к тику 10000) |
-| Multi-pass events | 7600 / 7600 (min_coherence=0.784 строгий, 3 прохода всегда) |
-| Avg coherence | 0.250 (diverse membrane profiles, expected) |
-| **Per-text accuracy** | **100.0% (7600/7600)** |
-| Emergent octants | O7 ★ 33200 · O8 ★ 4310 |
-| **Hot path (bench v14)** | **TickForward/50tok: 21.4 µs · 46.4K tick/s (100K empty)** |
-| **C1 Seed Injection v1** | **971 traces · 98.7% match** *(до STORE-OPT)* |
-| **C1 Seed Injection v2** | **887 traces · 98.5% match** *(после STORE-OPT-01/02, новый baseline)* |
-| **Бхагавад-гита (10 раундов)** | **1000 traces · 98.3% match · tension 193K↔0** |
+| Subsystems covered | mathematics · writing · logic · music · time · values · morality · abstractions · dilemmas |
 
 Criterion HTML reports: `target/criterion/`  
 Raw bench logs: `showcase/bench_out/`  

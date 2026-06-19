@@ -18,7 +18,7 @@ OBS_OUT="$SHOWCASE_DIR/obs_out"
 BENCH_OUT="$SHOWCASE_DIR/bench_out"
 REPORT="$SHOWCASE_DIR/SHOWCASE.md"
 CORPUS="${AXIOM_CORPUS:-config/obs/corpus_showcase.yaml}"
-ANCHORS="config/anchors"
+ANCHORS="config"
 GENERATED_AT="$(date '+%Y-%m-%d %H:%M')"
 
 RUN_OBS=true

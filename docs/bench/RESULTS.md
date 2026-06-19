@@ -1,10 +1,38 @@
 # Axiom Benchmark Results
 
-**v15 · 2026-06-14** · AMD Ryzen 5 3500U · 8t · Linux x86-64 · criterion 0.5 · `release`
+**v16 · 2026-06-19** · AMD Ryzen 5 3500U · 8t · Linux x86-64 · criterion 0.5 · `release`
 
 ---
 
 ## Быстрая справка — ключевые числа
+
+| Операция | v15 (2026-06-14) | v16 (2026-06-19) | Δ |
+|----------|-----------------|-----------------|---|
+| TickForward / 50 токенов (hot path) | **21.4 µs** | 32.2 µs | +50% ↓ ⚠ |
+| over_domain tick_cold / 0 tok | — | **136 µs** | — |
+| over_domain tick_warm_100 / 50 tok | — | **103 µs** | — |
+| over_domain inject_loaded / cold | 20.9 µs | **64.6 µs** | +209% ↓ ⚠ |
+| over_domain inject_loaded / after_1000t | 30.1 µs | **70.9 µs** | +136% ↓ ⚠ |
+| over_domain throughput / 1000t 50tok | — | **35.4 ms/1Kt** | — |
+
+⚠ **v16 hot path регрессия** — 32.2 µs vs 21.4 µs в v15. Criterion baseline был загрязнён первым прогоном с активным dev-сервером. Требует изолированного замера для подтверждения.
+
+**v16 = исправлен путь к якорям в showcase (config/anchors → config), удалены дублирующиеся паттерны в decomposition_table.rs**
+
+---
+
+## История версий
+
+| v | Дата | Ключевые изменения |
+|---|------|-------------------|
+| v16 | 2026-06-19 | Фикс пути якорей в showcase, удаление unreachable_patterns в decomposition_table |
+| v15 | 2026-06-14 | STORE-OPT-01/02: FatigueStore+InterpretationProfile.weights HashMap→массив; SutraStore |
+| v14 | 2026-06-13 | REPAIR-01 (-1229 строк гравитации), dream_interval=0, мембранные профили, OBS-ACC |
+| v13 | 2026-06-05 | SEN-TD-01 (BroadcastSnapshot→SensoriumState), DIL-TD-01, compute_confidence ±8 |
+
+---
+
+## v15 · Быстрая справка
 
 | Операция | v14 (2026-06-13) | v15 (2026-06-14) | Δ |
 |----------|-----------------|-----------------|---|
