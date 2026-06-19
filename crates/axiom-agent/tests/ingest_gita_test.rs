@@ -48,7 +48,8 @@ fn test_ingest_gita() {
     println!("  C1 биграмм: {}", info.c1_seeds_total);
 
     println!("\n=== ПРОГОН {} РАУНДОВ (по {} тиков) ===", ROUNDS, TICKS_PER_ROUND);
-    println!("{:>6} {:>8} {:>8} {:>8} {:>8}", "round", "traces", "tension", "frames", "matched");
+    println!("{:>6} {:>8} {:>8} {:>10} {:>10} {:>8}",
+        "round", "traces", "tension", "frames_exp", "candidates", "matched");
 
     for round in 1..=ROUNDS {
         for cmd in &commands {
@@ -64,15 +65,20 @@ fn test_ingest_gita() {
 
         let traces = engine.trace_count();
         let tension = engine.tension_count();
-        let frames = engine.frame_weaver.composition_store.len();
+        let frames_exp = engine.frame_weaver.stats.frames_in_experience;
+        let candidates = engine.frame_weaver.candidates_count();
         let matched = engine.last_matched();
-        println!("{:>6} {:>8} {:>8} {:>8} {:>8}", round, traces, tension, frames, matched);
+        println!("{:>6} {:>8} {:>8} {:>10} {:>10} {:>8}",
+            round, traces, tension, frames_exp, candidates, matched);
     }
 
     println!("\n=== ФИНАЛ ({} раундов, {} тиков) ===", ROUNDS, ROUNDS * TICKS_PER_ROUND);
-    println!("  Experience traces: {}", engine.trace_count());
-    println!("  Last matched:      {}", engine.last_matched());
-    println!("  Tick count:        {}", engine.tick_count);
+    println!("  Experience traces:  {}", engine.trace_count());
+    println!("  Frames in EXPERIENCE: {}", engine.frame_weaver.stats.frames_in_experience);
+    println!("  Candidates active:  {}", engine.frame_weaver.candidates_count());
+    println!("  Reactivations:      {}", engine.frame_weaver.stats.frame_reactivations);
+    println!("  Last matched:       {}", engine.last_matched());
+    println!("  Tick count:         {}", engine.tick_count);
 
     println!("\n=== ДОМИНИРУЮЩИЕ ПОДСИСТЕМЫ ===");
     let report2 = ingester.dry_run_md(gita_path).unwrap();

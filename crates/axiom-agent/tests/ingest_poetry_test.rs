@@ -9,7 +9,7 @@ use axiom_ucl::{OpCode, UclCommand};
 use std::path::Path;
 use std::sync::Arc;
 
-const POETRY_PATH: &str = "../../docs/archive/Стихи 2025.md";
+const POETRY_PATH: &str = "../../corpora/texts/Стихи_2025.md";
 const ROUNDS: usize = 200;
 const TICKS_PER_ROUND: usize = 20;
 
@@ -54,8 +54,8 @@ fn test_ingest_poetry_repeated() {
     }
 
     println!("\n=== ПРОГОН {ROUNDS} РАУНДОВ (по {TICKS_PER_ROUND} тиков после каждого) ===");
-    println!("{:>6} {:>8} {:>8} {:>8} {:>8}",
-        "round", "traces", "tension", "frames", "matched");
+    println!("{:>6} {:>8} {:>8} {:>10} {:>10} {:>10} {:>8}",
+        "round", "traces", "tension", "frames_exp", "candidates", "reactiv", "matched");
 
     let snapshots = [1, 5, 10, 25, 50, 100, 150, ROUNDS];
     let mut prev_traces = 0usize;
@@ -79,7 +79,9 @@ fn test_ingest_poetry_repeated() {
         if snapshots.contains(&round) {
             let traces = engine.trace_count();
             let tension = engine.tension_count();
-            let frames = engine.frame_weaver.composition_store.len();
+            let frames_exp = engine.frame_weaver.stats.frames_in_experience;
+            let candidates = engine.frame_weaver.candidates_count();
+            let reactiv = engine.frame_weaver.stats.frame_reactivations;
             let matched = engine.last_matched();
 
             let delta = if traces > prev_traces {
@@ -88,8 +90,8 @@ fn test_ingest_poetry_repeated() {
                 "=".to_string()
             };
 
-            println!("{:>6} {:>6}({:>4}) {:>8} {:>8} {:>8}",
-                round, traces, delta, tension, frames, matched);
+            println!("{:>6} {:>5}({:>4}) {:>8} {:>10} {:>10} {:>10} {:>8}",
+                round, traces, delta, tension, frames_exp, candidates, reactiv, matched);
             prev_traces = traces;
         }
     }
@@ -98,11 +100,14 @@ fn test_ingest_poetry_repeated() {
     let final_traces = engine.trace_count();
     let final_tension = engine.tension_count();
 
-    println!("  Experience traces:  {final_traces}");
-    println!("  Tension traces:     {final_tension}");
-    println!("  Crystallized frames:{}", engine.frame_weaver.composition_store.len());
-    println!("  Last matched:       {}", engine.last_matched());
-    println!("  Tick count:         {}", engine.tick_count);
+    println!("  Experience traces:    {final_traces}");
+    println!("  Tension traces:       {final_tension}");
+    println!("  Frames in EXPERIENCE: {}", engine.frame_weaver.stats.frames_in_experience);
+    println!("  Candidates active:    {}", engine.frame_weaver.candidates_count());
+    println!("  Reactivations:        {}", engine.frame_weaver.stats.frame_reactivations);
+    println!("  Crystallized total:   {}", engine.frame_weaver.stats.crystallizations_approved);
+    println!("  Last matched:         {}", engine.last_matched());
+    println!("  Tick count:           {}", engine.tick_count);
 
     println!("\n=== ДОМИНИРУЮЩИЕ ПОДСИСТЕМЫ (dry-run) ===");
     // Ещё раз dry-run чтобы увидеть детекцию
