@@ -1,8 +1,8 @@
 # Axiom — Showcase Report
 
-> Generated: 2026-06-19 18:59  
+> Generated: 2026-06-19 19:20  
 > Engine: V7 (ContextRecognizer V7, NeuralAdvisor V3, DREAM V1.1, FractalChain)  
-> Corpus: `config/obs/corpus_showcase.yaml`
+> Corpus: `config/obs/corpus_real.yaml`
 
 ---
 
@@ -25,140 +25,140 @@
 
 ## Parameters
 
-- Ticks: 200000
-- Snapshot every: 2000
-- Corpus entries: 19
+- Ticks: 300000
+- Snapshot every: 3000
+- Corpus entries: 17
 
 ## Final State
 
 | Metric | Value |
 |---|---|
-| Frames | 7 |
-| Total evaluations | 7 |
+| Frames | 8 |
+| Total evaluations | 15 |
 | Total conflicts | 0 |
-| Profile count | 7 |
-| Dominant subsystem | 4 |
+| Profile count | 8 |
+| Dominant subsystem | 6 |
 | Dominant octant | 6 |
-| Depth store entries | 7 |
-| Emergent pending | 7 |
+| Depth store entries | 0 |
+| Emergent pending | 0 |
 | Emergent approved | 0 |
 | Experience traces | 8 |
-| Tension traces | 0 |
+| Tension traces | 8 |
 | Activity fill | 16 |
-| Dominant persistence | 1.000 |
-| Entropy gradient | 0.000 |
-| Oscillation score | 0.000 |
-| Cascade score | 0.000 |
-| Fatigue entries | 3 |
-| Avg shell similarity | 0.743 |
-| Dilemmas active | 0 |
-| Dilemmas resolved | 8 |
-| Meta dominant | meta_reflection |
+| Dominant persistence | 0.906 |
+| Entropy gradient | 0.241 |
+| Oscillation score | 0.143 |
+| Cascade score | 0.094 |
+| Fatigue entries | 4 |
+| Avg shell similarity | 0.563 |
+| Dilemmas active | 8 |
+| Dilemmas resolved | 64 |
+| Meta dominant | meta_perception |
 
 ## Experience Trace Growth
 
 | Tick | Exp traces | Tension | Frames | Profiles | ShellSim |
 |---|---|---|---|---|---|
 | 0 | 1 | 1 | 0 | 0 | 0.000 |
-| 2000 | 5 | 0 | 3 | 3 | 0.445 |
-| 4000 | 8 | 1 | 5 | 5 | 0.699 |
-| 6000 | 8 | 3 | 6 | 6 | 0.743 |
-| 8000 | 8 | 1 | 6 | 6 | 0.743 |
-| 10000 | 8 | 9 | 7 | 7 | 0.743 |
-| 12000 | 8 | 3 | 7 | 7 | 0.743 |
-| 14000 | 8 | 1 | 7 | 7 | 0.743 |
-| 16000 | 8 | 1 | 7 | 7 | 0.743 |
-| 18000 | 8 | 3 | 7 | 7 | 0.743 |
-| 20000 | 8 | 1 | 7 | 7 | 0.743 |
-| 22000 | 8 | 1 | 7 | 7 | 0.743 |
-| 24000 | 8 | 3 | 7 | 7 | 0.743 |
-| 26000 | 8 | 1 | 7 | 7 | 0.743 |
-| 28000 | 8 | 1 | 7 | 7 | 0.743 |
-| 30000 | 8 | 3 | 7 | 7 | 0.743 |
-| 32000 | 8 | 1 | 7 | 7 | 0.743 |
-| 34000 | 8 | 1 | 7 | 7 | 0.743 |
-| 36000 | 8 | 3 | 7 | 7 | 0.743 |
-| 38000 | 8 | 1 | 7 | 7 | 0.743 |
-| 40000 | 8 | 1 | 7 | 7 | 0.743 |
-| 42000 | 8 | 3 | 7 | 7 | 0.743 |
-| 44000 | 8 | 1 | 7 | 7 | 0.743 |
-| 46000 | 8 | 1 | 7 | 7 | 0.743 |
-| 48000 | 8 | 3 | 7 | 7 | 0.743 |
-| 50000 | 8 | 1 | 7 | 7 | 0.743 |
-| 52000 | 8 | 1 | 7 | 7 | 0.743 |
-| 54000 | 8 | 3 | 7 | 7 | 0.743 |
-| 56000 | 8 | 1 | 7 | 7 | 0.743 |
-| 58000 | 8 | 1 | 7 | 7 | 0.743 |
-| 60000 | 8 | 3 | 7 | 7 | 0.743 |
-| 62000 | 8 | 1 | 7 | 7 | 0.743 |
-| 64000 | 8 | 1 | 7 | 7 | 0.743 |
-| 66000 | 8 | 3 | 7 | 7 | 0.743 |
-| 68000 | 8 | 1 | 7 | 7 | 0.743 |
-| 70000 | 8 | 1 | 7 | 7 | 0.743 |
-| 72000 | 8 | 3 | 7 | 7 | 0.743 |
-| 74000 | 8 | 1 | 7 | 7 | 0.743 |
-| 76000 | 8 | 1 | 7 | 7 | 0.743 |
-| 78000 | 8 | 3 | 7 | 7 | 0.743 |
-| 80000 | 8 | 1 | 7 | 7 | 0.743 |
-| 82000 | 8 | 1 | 7 | 7 | 0.743 |
-| 84000 | 8 | 3 | 7 | 7 | 0.743 |
-| 86000 | 8 | 1 | 7 | 7 | 0.743 |
-| 88000 | 8 | 1 | 7 | 7 | 0.743 |
-| 90000 | 8 | 3 | 7 | 7 | 0.743 |
-| 92000 | 8 | 1 | 7 | 7 | 0.743 |
-| 94000 | 8 | 1 | 7 | 7 | 0.743 |
-| 96000 | 8 | 3 | 7 | 7 | 0.743 |
-| 98000 | 8 | 1 | 7 | 7 | 0.743 |
-| 100000 | 8 | 1 | 7 | 7 | 0.743 |
-| 102000 | 8 | 3 | 7 | 7 | 0.743 |
-| 104000 | 8 | 1 | 7 | 7 | 0.743 |
-| 106000 | 8 | 1 | 7 | 7 | 0.743 |
-| 108000 | 8 | 3 | 7 | 7 | 0.743 |
-| 110000 | 8 | 1 | 7 | 7 | 0.743 |
-| 112000 | 8 | 1 | 7 | 7 | 0.743 |
-| 114000 | 8 | 3 | 7 | 7 | 0.743 |
-| 116000 | 8 | 1 | 7 | 7 | 0.743 |
-| 118000 | 8 | 1 | 7 | 7 | 0.743 |
-| 120000 | 8 | 2 | 7 | 7 | 0.743 |
-| 122000 | 8 | 1 | 7 | 7 | 0.743 |
-| 124000 | 8 | 0 | 7 | 7 | 0.743 |
-| 126000 | 8 | 0 | 7 | 7 | 0.743 |
-| 128000 | 8 | 0 | 7 | 7 | 0.743 |
-| 130000 | 8 | 0 | 7 | 7 | 0.743 |
-| 132000 | 8 | 0 | 7 | 7 | 0.743 |
-| 134000 | 8 | 0 | 7 | 7 | 0.743 |
-| 136000 | 8 | 0 | 7 | 7 | 0.743 |
-| 138000 | 8 | 0 | 7 | 7 | 0.743 |
-| 140000 | 8 | 0 | 7 | 7 | 0.743 |
-| 142000 | 8 | 0 | 7 | 7 | 0.743 |
-| 144000 | 8 | 0 | 7 | 7 | 0.743 |
-| 146000 | 8 | 0 | 7 | 7 | 0.743 |
-| 148000 | 8 | 0 | 7 | 7 | 0.743 |
-| 150000 | 8 | 0 | 7 | 7 | 0.743 |
-| 152000 | 8 | 0 | 7 | 7 | 0.743 |
-| 154000 | 8 | 0 | 7 | 7 | 0.743 |
-| 156000 | 8 | 0 | 7 | 7 | 0.743 |
-| 158000 | 8 | 0 | 7 | 7 | 0.743 |
-| 160000 | 8 | 0 | 7 | 7 | 0.743 |
-| 162000 | 8 | 0 | 7 | 7 | 0.743 |
-| 164000 | 8 | 0 | 7 | 7 | 0.743 |
-| 166000 | 8 | 0 | 7 | 7 | 0.743 |
-| 168000 | 8 | 0 | 7 | 7 | 0.743 |
-| 170000 | 8 | 0 | 7 | 7 | 0.743 |
-| 172000 | 8 | 0 | 7 | 7 | 0.743 |
-| 174000 | 8 | 0 | 7 | 7 | 0.743 |
-| 176000 | 8 | 0 | 7 | 7 | 0.743 |
-| 178000 | 8 | 0 | 7 | 7 | 0.743 |
-| 180000 | 8 | 0 | 7 | 7 | 0.743 |
-| 182000 | 8 | 0 | 7 | 7 | 0.743 |
-| 184000 | 8 | 0 | 7 | 7 | 0.743 |
-| 186000 | 8 | 0 | 7 | 7 | 0.743 |
-| 188000 | 8 | 0 | 7 | 7 | 0.743 |
-| 190000 | 8 | 0 | 7 | 7 | 0.743 |
-| 192000 | 8 | 0 | 7 | 7 | 0.743 |
-| 194000 | 8 | 0 | 7 | 7 | 0.743 |
-| 196000 | 8 | 0 | 7 | 7 | 0.743 |
-| 198000 | 8 | 0 | 7 | 7 | 0.743 |
+| 3000 | 5 | 2 | 2 | 2 | 0.328 |
+| 6000 | 6 | 3 | 4 | 4 | 0.449 |
+| 9000 | 7 | 12 | 7 | 7 | 0.556 |
+| 12000 | 8 | 11 | 8 | 8 | 0.563 |
+| 15000 | 8 | 5 | 8 | 8 | 0.563 |
+| 18000 | 8 | 7 | 8 | 8 | 0.563 |
+| 21000 | 8 | 12 | 8 | 8 | 0.563 |
+| 24000 | 8 | 12 | 8 | 8 | 0.563 |
+| 27000 | 8 | 7 | 8 | 8 | 0.563 |
+| 30000 | 8 | 6 | 8 | 8 | 0.563 |
+| 33000 | 8 | 10 | 8 | 8 | 0.563 |
+| 36000 | 8 | 11 | 8 | 8 | 0.563 |
+| 39000 | 8 | 9 | 8 | 8 | 0.563 |
+| 42000 | 8 | 8 | 8 | 8 | 0.563 |
+| 45000 | 8 | 9 | 8 | 8 | 0.563 |
+| 48000 | 8 | 8 | 8 | 8 | 0.563 |
+| 51000 | 8 | 8 | 8 | 8 | 0.563 |
+| 54000 | 8 | 9 | 8 | 8 | 0.563 |
+| 57000 | 8 | 10 | 8 | 8 | 0.563 |
+| 60000 | 8 | 8 | 8 | 8 | 0.563 |
+| 63000 | 8 | 6 | 8 | 8 | 0.563 |
+| 66000 | 8 | 7 | 8 | 8 | 0.563 |
+| 69000 | 8 | 6 | 8 | 8 | 0.563 |
+| 72000 | 8 | 6 | 8 | 8 | 0.563 |
+| 75000 | 8 | 7 | 8 | 8 | 0.563 |
+| 78000 | 8 | 7 | 8 | 8 | 0.563 |
+| 81000 | 8 | 8 | 8 | 8 | 0.563 |
+| 84000 | 8 | 8 | 8 | 8 | 0.563 |
+| 87000 | 8 | 8 | 8 | 8 | 0.563 |
+| 90000 | 8 | 8 | 8 | 8 | 0.563 |
+| 93000 | 8 | 7 | 8 | 8 | 0.563 |
+| 96000 | 8 | 6 | 8 | 8 | 0.563 |
+| 99000 | 8 | 6 | 8 | 8 | 0.563 |
+| 102000 | 8 | 6 | 8 | 8 | 0.563 |
+| 105000 | 8 | 7 | 8 | 8 | 0.563 |
+| 108000 | 8 | 7 | 8 | 8 | 0.563 |
+| 111000 | 8 | 7 | 8 | 8 | 0.563 |
+| 114000 | 8 | 8 | 8 | 8 | 0.563 |
+| 117000 | 8 | 8 | 8 | 8 | 0.563 |
+| 120000 | 8 | 7 | 8 | 8 | 0.563 |
+| 123000 | 8 | 8 | 8 | 8 | 0.563 |
+| 126000 | 8 | 6 | 8 | 8 | 0.563 |
+| 129000 | 8 | 6 | 8 | 8 | 0.563 |
+| 132000 | 8 | 7 | 8 | 8 | 0.563 |
+| 135000 | 8 | 6 | 8 | 8 | 0.563 |
+| 138000 | 8 | 8 | 8 | 8 | 0.563 |
+| 141000 | 8 | 7 | 8 | 8 | 0.563 |
+| 144000 | 8 | 8 | 8 | 8 | 0.563 |
+| 147000 | 8 | 9 | 8 | 8 | 0.563 |
+| 150000 | 8 | 7 | 8 | 8 | 0.563 |
+| 153000 | 8 | 8 | 8 | 8 | 0.563 |
+| 156000 | 8 | 6 | 8 | 8 | 0.563 |
+| 159000 | 8 | 6 | 8 | 8 | 0.563 |
+| 162000 | 8 | 7 | 8 | 8 | 0.563 |
+| 165000 | 8 | 6 | 8 | 8 | 0.563 |
+| 168000 | 8 | 7 | 8 | 8 | 0.563 |
+| 171000 | 8 | 7 | 8 | 8 | 0.563 |
+| 174000 | 8 | 8 | 8 | 8 | 0.563 |
+| 177000 | 8 | 8 | 8 | 8 | 0.563 |
+| 180000 | 8 | 8 | 8 | 8 | 0.563 |
+| 183000 | 8 | 8 | 8 | 8 | 0.563 |
+| 186000 | 8 | 6 | 8 | 8 | 0.563 |
+| 189000 | 8 | 7 | 8 | 8 | 0.563 |
+| 192000 | 8 | 6 | 8 | 8 | 0.563 |
+| 195000 | 8 | 6 | 8 | 8 | 0.563 |
+| 198000 | 8 | 7 | 8 | 8 | 0.563 |
+| 201000 | 8 | 7 | 8 | 8 | 0.563 |
+| 204000 | 8 | 7 | 8 | 8 | 0.563 |
+| 207000 | 8 | 8 | 8 | 8 | 0.563 |
+| 210000 | 8 | 8 | 8 | 8 | 0.563 |
+| 213000 | 8 | 8 | 8 | 8 | 0.563 |
+| 216000 | 8 | 6 | 8 | 8 | 0.563 |
+| 219000 | 8 | 6 | 8 | 8 | 0.563 |
+| 222000 | 8 | 6 | 8 | 8 | 0.563 |
+| 225000 | 8 | 6 | 8 | 8 | 0.563 |
+| 228000 | 8 | 7 | 8 | 8 | 0.563 |
+| 231000 | 8 | 7 | 8 | 8 | 0.563 |
+| 234000 | 8 | 7 | 8 | 8 | 0.563 |
+| 237000 | 8 | 8 | 8 | 8 | 0.563 |
+| 240000 | 8 | 8 | 8 | 8 | 0.563 |
+| 243000 | 8 | 7 | 8 | 8 | 0.563 |
+| 246000 | 8 | 8 | 8 | 8 | 0.563 |
+| 249000 | 8 | 6 | 8 | 8 | 0.563 |
+| 252000 | 8 | 6 | 8 | 8 | 0.563 |
+| 255000 | 8 | 6 | 8 | 8 | 0.563 |
+| 258000 | 8 | 6 | 8 | 8 | 0.563 |
+| 261000 | 8 | 8 | 8 | 8 | 0.563 |
+| 264000 | 8 | 7 | 8 | 8 | 0.563 |
+| 267000 | 8 | 8 | 8 | 8 | 0.563 |
+| 270000 | 8 | 8 | 8 | 8 | 0.563 |
+| 273000 | 8 | 7 | 8 | 8 | 0.563 |
+| 276000 | 8 | 8 | 8 | 8 | 0.563 |
+| 279000 | 8 | 6 | 8 | 8 | 0.563 |
+| 282000 | 8 | 6 | 8 | 8 | 0.563 |
+| 285000 | 8 | 7 | 8 | 8 | 0.563 |
+| 288000 | 8 | 6 | 8 | 8 | 0.563 |
+| 291000 | 8 | 7 | 8 | 8 | 0.563 |
+| 294000 | 8 | 7 | 8 | 8 | 0.563 |
+| 297000 | 8 | 8 | 8 | 8 | 0.563 |
 
 ## Avg Depth per Octant (final)
 
@@ -170,8 +170,8 @@
 | O4 | 0 |
 | O5 | 0 |
 | O6 | 0 |
-| O7 | 33200 ★ |
-| O8 | 4310 ★ |
+| O7 | 0 |
+| O8 | 0 |
 
 ★ = depth ≥ 3000 (emergent candidate threshold)
 
@@ -179,266 +179,265 @@
 
 | Entry | Expected | Correct | Total | Accuracy |
 |---|---|---|---|---|
-| abstract_emergence | abstractions | 400 | 400 | ✓ 100% |
-| abstract_infinity | abstractions | 400 | 400 | ✓ 100% |
-| logic_deductive | logic | 400 | 400 | ✓ 100% |
-| logic_fallacies | logic | 400 | 400 | ✓ 100% |
-| logic_inductive | logic | 400 | 400 | ✓ 100% |
-| math_arithmetic | mathematics | 400 | 400 | ✓ 100% |
-| math_calculus | mathematics | 400 | 400 | ✓ 100% |
-| math_geometry | mathematics | 400 | 400 | ✓ 100% |
-| morality_consequences | morality | 400 | 400 | ✓ 100% |
-| morality_duty | morality | 400 | 400 | ✓ 100% |
-| music_harmony | music | 400 | 400 | ✓ 100% |
-| music_rhythm | music | 400 | 400 | ✓ 100% |
-| time_arrow | time | 400 | 400 | ✓ 100% |
-| time_perception | time | 400 | 400 | ✓ 100% |
-| values_honesty | values | 400 | 400 | ✓ 100% |
-| values_justice | values | 400 | 400 | ✓ 100% |
-| writing_metaphor | writing | 400 | 400 | ✓ 100% |
-| writing_narrative | writing | 400 | 400 | ✓ 100% |
-| writing_style | writing | 400 | 400 | ✓ 100% |
+| algebra | mathematics | 1492 | 1492 | ✓ 100% |
+| analysis | mathematics | 1491 | 1491 | ✓ 100% |
+| argumentation | logic | 1484 | 1484 | ✓ 100% |
+| axiology | values | 1470 | 1470 | ✓ 100% |
+| chekhov_style | writing | 0 | 1500 | ✗ 0% |
+| chronology | time | 471 | 1477 | ✗ 32% |
+| combinatorics | mathematics | 0 | 1490 | ✗ 0% |
+| deduction | logic | 1483 | 1483 | ✓ 100% |
+| deontology | morality | 0 | 1463 | ✗ 0% |
+| duration | time | 1476 | 1476 | ✓ 100% |
+| essay_rhetoric | writing | 1499 | 1499 | ✓ 100% |
+| haidt_foundations | morality | 1462 | 1462 | ✓ 100% |
+| moral_dilemma | morality | 1461 | 1461 | ✓ 100% |
+| narrative_structure | writing | 811 | 1498 | ~ 54% |
+| utilitarian | values | 1469 | 1469 | ✓ 100% |
+| Бхагавад_гита | — | — | 100 injections | (no expected) |
+| Стихи_2025 | — | — | 100 injections | (no expected) |
 
 ## Coherence Analysis
 
 - Average coherence: 0.250
 - Min coherence: 0.250
 - Max coherence: 0.250
-- Reflex hits: 7571 / 7600
-- Multi-pass events: 7600 / 7600
-- Per-text accuracy: 7600 / 7600 (100.0%)
+- Reflex hits: 22399 / 22415
+- Multi-pass events: 22415 / 22415
+- Per-text accuracy: 16069 / 22215 (72.3%)
 
 ⚠ Low average coherence — system is still in cold-start mode. More injections or longer run needed.
 
 ## Threshold Assessment
 
-Octants above depth threshold (≥3000): O7, O8
+No octants reached depth ≥ 3000. Consider more injections or longer run.
 
-⚠ 7 emergent candidate(s) pending — not yet above approval threshold.
+No emergent candidates detected yet.
 
-Conflict rate: 0.0% (0 / 7 evaluations)
+Conflict rate: 0.0% (0 / 15 evaluations)
 
 ## V6 Activity Dynamics
 
 | Tick | Fill | Persistence | Entropy | Oscillation | Cascade | Fatigue | Meta | Signatures |
 |---|---|---|---|---|---|---|---|---|
 | 0 | 1 | 0.00 | 0.00 | 0.00 | 0.00 | 1 | — | Uncertain |
-| 2000 | 16 | 0.98 | 0.00 | 0.00 | 0.00 | 2 | meta_reflection | Steady |
-| 4000 | 16 | 0.70 | 0.23 | 0.07 | 0.00 | 3 | meta_reflection | Steady, Diverging |
-| 6000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 8000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 10000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 12000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 14000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 16000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 18000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 20000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 22000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 24000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 26000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 28000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 30000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 32000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 34000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 36000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 38000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 40000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 42000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 44000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 46000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 48000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 50000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 52000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 54000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 56000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 58000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 60000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 62000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 64000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 66000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 68000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 70000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 72000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 74000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 76000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 78000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 80000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 82000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 84000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 86000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 88000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 90000 | 16 | 0.48 | -0.01 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 92000 | 16 | 0.47 | 0.09 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 94000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 96000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 98000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 100000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 102000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 104000 | 16 | 0.48 | 0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 106000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 108000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 110000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 112000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 114000 | 16 | 0.47 | 0.03 | 0.20 | 0.00 | 3 | meta_reflection | Steady |
-| 116000 | 16 | 0.47 | 0.06 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 118000 | 16 | 0.50 | -0.00 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 120000 | 16 | 0.48 | 0.05 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 122000 | 16 | 0.47 | -0.03 | 0.07 | 0.00 | 3 | meta_reflection | Steady |
-| 124000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 126000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 128000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 130000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 132000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 134000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 136000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 138000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 140000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 142000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 144000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 146000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 148000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 150000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 152000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 154000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 156000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 158000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 160000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 162000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 164000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 166000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 168000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 170000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 172000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 174000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 176000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 178000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 180000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 182000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 184000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 186000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 188000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 190000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 192000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 194000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 196000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
-| 198000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 3 | meta_reflection | Steady |
+| 3000 | 16 | 1.00 | 0.00 | 0.00 | 0.00 | 1 | meta_analysis | Steady |
+| 6000 | 16 | 0.94 | 0.15 | 0.13 | 0.00 | 2 | meta_reflection | Steady, Diverging |
+| 9000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 3 | meta_perception | Steady, Diverging |
+| 12000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 15000 | 16 | 0.88 | 0.38 | 0.17 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 18000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 21000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 24000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 27000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 30000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 33000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 36000 | 16 | 0.88 | 0.38 | 0.17 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 39000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 42000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 45000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 48000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 51000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 54000 | 16 | 0.89 | 0.33 | 0.15 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 57000 | 16 | 0.88 | 0.38 | 0.08 | 0.11 | 4 | meta_perception | Steady, Diverging |
+| 60000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 63000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 66000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 69000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 72000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 75000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 78000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 81000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 84000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 87000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 90000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 93000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 96000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 99000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 102000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 105000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 108000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 111000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 114000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 117000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 120000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 123000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 126000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 129000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 132000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 135000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 138000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 141000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 144000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 147000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 150000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 153000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 156000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 159000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 162000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 165000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 168000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 171000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 174000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 177000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 180000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 183000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 186000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 189000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 192000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 195000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 198000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 201000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 204000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 207000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 210000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 213000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 216000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 219000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 222000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 225000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 228000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 231000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 234000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 237000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 240000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 243000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 246000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 249000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 252000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 255000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 258000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 261000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 264000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 267000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 270000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 273000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 276000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 279000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 282000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 285000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 288000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 291000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 294000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
+| 297000 | 16 | 0.91 | 0.24 | 0.14 | 0.09 | 4 | meta_perception | Steady, Diverging |
 
 ## Composite Co-activation Suspects (final)
 
-None detected.
+- Geometry(1.00)
 
 ## Meta-subsystem Activations (final)
 
-Active: 3  |  Dominant: meta_reflection
+Active: 4  |  Dominant: meta_perception
 
 ## Dilemmas (DilemmaDetector V2.0)
 
-- Active: 0
-- Resolved: 8
+- Active: 8
+- Resolved: 64
+
+✓ DilemmaDetector V2.0 working — conflicts registered in EXPERIENCE.
 
 ## Dilemma Timeline
 
 | Tick | Active | Resolved |
 |---|---|---|
-| 2000 | 8 | 0 |
-| 4000 | 8 | 0 |
 | 6000 | 8 | 0 |
-| 8000 | 8 | 0 |
-| 10000 | 0 | 8 |
-| 12000 | 0 | 8 |
-| 14000 | 0 | 8 |
-| 16000 | 0 | 8 |
-| 18000 | 0 | 8 |
-| 20000 | 0 | 8 |
-| 22000 | 0 | 8 |
-| 24000 | 0 | 8 |
-| 26000 | 0 | 8 |
-| 28000 | 0 | 8 |
-| 30000 | 0 | 8 |
-| 32000 | 0 | 8 |
-| 34000 | 0 | 8 |
-| 36000 | 0 | 8 |
-| 38000 | 0 | 8 |
-| 40000 | 0 | 8 |
-| 42000 | 0 | 8 |
-| 44000 | 0 | 8 |
-| 46000 | 0 | 8 |
-| 48000 | 0 | 8 |
-| 50000 | 0 | 8 |
-| 52000 | 0 | 8 |
-| 54000 | 0 | 8 |
-| 56000 | 0 | 8 |
-| 58000 | 0 | 8 |
-| 60000 | 0 | 8 |
-| 62000 | 0 | 8 |
-| 64000 | 0 | 8 |
-| 66000 | 0 | 8 |
-| 68000 | 0 | 8 |
-| 70000 | 0 | 8 |
-| 72000 | 0 | 8 |
-| 74000 | 0 | 8 |
-| 76000 | 0 | 8 |
-| 78000 | 0 | 8 |
-| 80000 | 0 | 8 |
-| 82000 | 0 | 8 |
-| 84000 | 0 | 8 |
-| 86000 | 0 | 8 |
-| 88000 | 0 | 8 |
-| 90000 | 0 | 8 |
-| 92000 | 0 | 8 |
-| 94000 | 0 | 8 |
-| 96000 | 0 | 8 |
-| 98000 | 0 | 8 |
-| 100000 | 0 | 8 |
-| 102000 | 0 | 8 |
-| 104000 | 0 | 8 |
-| 106000 | 0 | 8 |
-| 108000 | 0 | 8 |
-| 110000 | 0 | 8 |
-| 112000 | 0 | 8 |
-| 114000 | 0 | 8 |
-| 116000 | 0 | 8 |
-| 118000 | 0 | 8 |
-| 120000 | 0 | 8 |
-| 122000 | 0 | 8 |
-| 124000 | 0 | 8 |
-| 126000 | 0 | 8 |
-| 128000 | 0 | 8 |
-| 130000 | 0 | 8 |
-| 132000 | 0 | 8 |
-| 134000 | 0 | 8 |
-| 136000 | 0 | 8 |
-| 138000 | 0 | 8 |
-| 140000 | 0 | 8 |
-| 142000 | 0 | 8 |
-| 144000 | 0 | 8 |
-| 146000 | 0 | 8 |
-| 148000 | 0 | 8 |
-| 150000 | 0 | 8 |
-| 152000 | 0 | 8 |
-| 154000 | 0 | 8 |
-| 156000 | 0 | 8 |
-| 158000 | 0 | 8 |
-| 160000 | 0 | 8 |
-| 162000 | 0 | 8 |
-| 164000 | 0 | 8 |
-| 166000 | 0 | 8 |
-| 168000 | 0 | 8 |
-| 170000 | 0 | 8 |
-| 172000 | 0 | 8 |
-| 174000 | 0 | 8 |
-| 176000 | 0 | 8 |
-| 178000 | 0 | 8 |
-| 180000 | 0 | 8 |
-| 182000 | 0 | 8 |
-| 184000 | 0 | 8 |
-| 186000 | 0 | 8 |
-| 188000 | 0 | 8 |
-| 190000 | 0 | 8 |
-| 192000 | 0 | 8 |
-| 194000 | 0 | 8 |
-| 196000 | 0 | 8 |
-| 198000 | 0 | 8 |
+| 9000 | 8 | 8 |
+| 12000 | 5 | 14 |
+| 15000 | 8 | 16 |
+| 18000 | 8 | 24 |
+| 21000 | 8 | 32 |
+| 24000 | 6 | 39 |
+| 27000 | 8 | 42 |
+| 30000 | 8 | 49 |
+| 33000 | 8 | 56 |
+| 36000 | 7 | 64 |
+| 39000 | 8 | 64 |
+| 42000 | 8 | 64 |
+| 45000 | 8 | 64 |
+| 48000 | 7 | 64 |
+| 51000 | 8 | 64 |
+| 54000 | 8 | 64 |
+| 57000 | 8 | 64 |
+| 60000 | 8 | 64 |
+| 63000 | 8 | 64 |
+| 66000 | 8 | 64 |
+| 69000 | 8 | 64 |
+| 72000 | 8 | 64 |
+| 75000 | 8 | 64 |
+| 78000 | 8 | 64 |
+| 81000 | 7 | 64 |
+| 84000 | 8 | 64 |
+| 87000 | 8 | 64 |
+| 90000 | 8 | 64 |
+| 93000 | 7 | 64 |
+| 96000 | 8 | 64 |
+| 99000 | 8 | 64 |
+| 102000 | 8 | 64 |
+| 105000 | 8 | 64 |
+| 108000 | 8 | 64 |
+| 111000 | 8 | 64 |
+| 114000 | 8 | 64 |
+| 117000 | 8 | 64 |
+| 120000 | 8 | 64 |
+| 123000 | 8 | 64 |
+| 126000 | 8 | 64 |
+| 129000 | 8 | 64 |
+| 132000 | 7 | 64 |
+| 135000 | 8 | 64 |
+| 138000 | 8 | 64 |
+| 141000 | 8 | 64 |
+| 144000 | 8 | 64 |
+| 147000 | 8 | 64 |
+| 150000 | 8 | 64 |
+| 153000 | 8 | 64 |
+| 156000 | 8 | 64 |
+| 159000 | 8 | 64 |
+| 162000 | 8 | 64 |
+| 165000 | 8 | 64 |
+| 168000 | 8 | 64 |
+| 171000 | 8 | 64 |
+| 174000 | 8 | 64 |
+| 177000 | 8 | 64 |
+| 180000 | 8 | 64 |
+| 183000 | 8 | 64 |
+| 186000 | 8 | 64 |
+| 189000 | 7 | 64 |
+| 192000 | 8 | 64 |
+| 195000 | 8 | 64 |
+| 198000 | 8 | 64 |
+| 201000 | 8 | 64 |
+| 204000 | 8 | 64 |
+| 207000 | 8 | 64 |
+| 210000 | 8 | 64 |
+| 213000 | 8 | 64 |
+| 216000 | 8 | 64 |
+| 219000 | 8 | 64 |
+| 222000 | 8 | 64 |
+| 225000 | 8 | 64 |
+| 228000 | 8 | 64 |
+| 231000 | 8 | 64 |
+| 234000 | 8 | 64 |
+| 237000 | 8 | 64 |
+| 240000 | 8 | 64 |
+| 243000 | 8 | 64 |
+| 246000 | 7 | 64 |
+| 249000 | 8 | 64 |
+| 252000 | 8 | 64 |
+| 255000 | 8 | 64 |
+| 258000 | 8 | 64 |
+| 261000 | 8 | 64 |
+| 264000 | 8 | 64 |
+| 267000 | 8 | 64 |
+| 270000 | 8 | 64 |
+| 273000 | 8 | 64 |
+| 276000 | 8 | 64 |
+| 279000 | 8 | 64 |
+| 282000 | 8 | 64 |
+| 285000 | 8 | 64 |
+| 288000 | 8 | 64 |
+| 291000 | 8 | 64 |
+| 294000 | 8 | 64 |
+| 297000 | 8 | 64 |
 
 
 ---
@@ -495,8 +494,9 @@ All measurements: release build, Criterion 0.5, Freedesktop SDK 25.08 (Flatpak r
 
 | Parameter | Value |
 |-----------|-------|
-| Engine ticks | 200000 |
-| Corpus texts | 19 |
+| Engine ticks | 300000 |
+| Corpus texts | 0
+? |
 | Subsystems covered | mathematics · writing · logic · music · time · values · morality · abstractions · dilemmas |
 
 Criterion HTML reports: `target/criterion/`  
