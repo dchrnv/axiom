@@ -3,7 +3,7 @@
 # Цель: проверить реальную точность TextPerceptor на несинтетических текстах
 # и накопить training_data.jsonl для NEURAL-TD-01 (нужно ≥10K примеров).
 #
-# Запуск: ./target/release/axiom-observe config/obs/corpus_real.yaml obs_out config/anchors
+# Запуск: ./target/release/axiom-observe config/obs/corpus_real.yaml obs_out config
 #
 # Добавление текстов: положить .txt файл в corpora/<subsystem>/ — подхватится автоматически.
 

@@ -46,6 +46,10 @@ showcase-bench:
 showcase-obs:
     ./scripts/showcase.sh --obs-only
 
+# OBS на синтетическом corpus (быстрая проверка точности подсистем)
+obs-synthetic:
+    AXIOM_CORPUS=config/obs/corpus_showcase.yaml ./scripts/showcase.sh --obs-only
+
 # Диагностический прогон на смешанном corpus (corpus_mixed.yaml)
 obs-mixed:
     AXIOM_CORPUS=config/obs/corpus_mixed.yaml ./scripts/showcase.sh --obs-only
