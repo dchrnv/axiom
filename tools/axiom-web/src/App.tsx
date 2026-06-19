@@ -15,17 +15,10 @@ import './App.css';
 
 type Tab = 'overview' | 'domains' | 'traces' | 'internals' | 'conversation' | 'phase-c' | 'patterns' | 'charts' | 'lab';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'overview',     label: 'Overview' },
-  { id: 'charts',       label: 'Charts' },
-  { id: 'domains',      label: 'Domains' },
-  { id: 'traces',       label: 'Traces' },
-  { id: 'internals',    label: 'Internals' },
-  { id: 'conversation', label: 'Conversation' },
-  { id: 'phase-c',      label: 'Phase C' },
-  { id: 'patterns',     label: 'Patterns' },
-  { id: 'lab',          label: 'Lab' },
-];
+type NavGroup = {
+  label: string;
+  items: { id: Tab; label: string; badge?: () => number | null }[];
+};
 
 export default function App() {
   const { snapshot, sensorium, connected } = useEngineStore();
@@ -36,99 +29,152 @@ export default function App() {
   const fatiguePct = snapshot ? Math.round(snapshot.fatigue.current * 100) : 0;
   const pendingCount = snapshot?.phase_c?.pending_advisories.length ?? 0;
 
+  const navGroups: NavGroup[] = [
+    {
+      label: 'Main',
+      items: [
+        { id: 'overview', label: 'Overview' },
+      ],
+    },
+    {
+      label: 'Interact',
+      items: [
+        { id: 'conversation', label: 'Conversation' },
+        { id: 'lab', label: 'Lab' },
+      ],
+    },
+    {
+      label: 'Monitor',
+      items: [
+        { id: 'charts', label: 'Charts' },
+        { id: 'traces', label: 'Traces' },
+        { id: 'phase-c', label: 'Phase C', badge: () => pendingCount > 0 ? pendingCount : null },
+      ],
+    },
+    {
+      label: 'Explore',
+      items: [
+        { id: 'domains', label: 'Domains' },
+        { id: 'patterns', label: 'Patterns' },
+        { id: 'internals', label: 'Internals' },
+      ],
+    },
+  ];
+
   return (
     <div className="app">
-      <header className="header">
-        <span className="logo">AXIOM</span>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              className={`tab-btn ${tab === t.id ? 'tab-active' : ''}`}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-              {t.id === 'phase-c' && pendingCount > 0 && (
-                <span className="tab-badge">{pendingCount}</span>
-              )}
-            </button>
+      <aside className="sidebar">
+        <div className="sidebar-logo">
+          <span className="logo-text">AXIOM</span>
+          <span className={`conn-dot ${connected ? 'conn-ok' : 'conn-off'}`} title={connected ? 'live' : 'reconnecting'} />
+        </div>
+
+        <nav className="sidebar-nav">
+          {navGroups.map((group) => (
+            <div key={group.label} className="nav-group">
+              <span className="nav-group-label">{group.label}</span>
+              {group.items.map((item) => {
+                const badge = item.badge?.();
+                return (
+                  <button
+                    key={item.id}
+                    className={`nav-item ${tab === item.id ? 'nav-active' : ''}`}
+                    onClick={() => setTab(item.id)}
+                  >
+                    {item.label}
+                    {badge != null && <span className="nav-badge">{badge}</span>}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
-        <div className="header-right">
+
+        <div className="sidebar-footer">
           {snapshot && (
             <span className="engine-state" data-state={snapshot.engine_state}>
               {snapshot.engine_state}
             </span>
           )}
-          <span className={`conn-badge ${connected ? 'conn-ok' : 'conn-off'}`}>
-            {connected ? '● live' : '○ reconnecting'}
-          </span>
+          {snapshot && (
+            <span className="sidebar-hz">{snapshot.perf.actual_hz.toFixed(1)} Hz</span>
+          )}
         </div>
-      </header>
+      </aside>
 
-      {tab === 'lab' && <main className="main"><Lab /></main>}
+      <div className="content">
+        {tab === 'lab' && <main className="main"><Lab /></main>}
 
-      {tab !== 'lab' && !snapshot && (
-        <div className="waiting">Waiting for engine snapshot…</div>
-      )}
+        {tab !== 'lab' && !snapshot && (
+          <div className="waiting">Waiting for engine snapshot…</div>
+        )}
 
-      {tab !== 'lab' && snapshot && (
-        <main className="main">
-          {tab === 'overview' && (
-            <>
-              <section className="card metrics-row">
-                <Metric label="Tick"        value={snapshot.current_tick.toLocaleString()} />
-                <Metric label="Event"       value={snapshot.current_event.toLocaleString()} />
-                <Metric label="Hz"          value={snapshot.perf.actual_hz.toFixed(1)} />
-                <Metric label="Avg tick"    value={fmtNs(snapshot.perf.tick_ns_avg)} />
-                <Metric label="Peak tick"   value={fmtNs(snapshot.perf.tick_ns_peak)} />
-                <Metric label="Uptime"      value={fmtUptime(snapshot.perf.uptime_secs)} />
-                <Metric label="Fatigue"     value={`${fatiguePct}%`} />
-                <Metric label="Tokens"      value={snapshot.over_domain.total_tokens.toLocaleString()} />
-                <Metric label="Connections" value={snapshot.over_domain.total_connections.toLocaleString()} />
-                <Metric label="Traces"      value={snapshot.traces_count.toLocaleString()} />
-                <Metric label="Tension"     value={snapshot.tension_count.toString()} />
-                <Metric label="Skills"      value={snapshot.skills_count.toString()} />
-                <Metric label="Dreams"      value={snapshot.dream_phase_stats.cycles_completed.toString()} />
-                <Metric label="Vetoes"      value={snapshot.guardian_stats.total_vetoes.toString()} />
-              </section>
-
-              {snapshot.phase_c && pendingCount > 0 && (
-                <AdvisoryQueue
-                  advisories={snapshot.phase_c.pending_advisories}
-                  currentEvent={snapshot.current_event}
-                />
-              )}
-
-              <section className="card">
-                <h2>Fatigue</h2>
-                <FatigueBar current={snapshot.fatigue.current} threshold={snapshot.fatigue.threshold} />
-              </section>
-
-              {snapshot.frame_weaver_stats && (
+        {tab !== 'lab' && snapshot && (
+          <main className="main">
+            {tab === 'overview' && (
+              <>
                 <section className="card">
-                  <h2>FrameWeaver</h2>
+                  <h2>Status</h2>
                   <div className="metrics-row">
-                    <Metric label="Total frames"     value={snapshot.frame_weaver_stats.total_frames.toString()} />
-                    <Metric label="In sutra"         value={snapshot.frame_weaver_stats.frames_in_sutra.toString()} />
-                    <Metric label="Promotions/wake"  value={snapshot.frame_weaver_stats.promotions_since_wake.toString()} />
+                    <Metric label="Tick"        value={snapshot.current_tick.toLocaleString()} />
+                    <Metric label="Event"       value={snapshot.current_event.toLocaleString()} />
+                    <Metric label="Uptime"      value={fmtUptime(snapshot.perf.uptime_secs)} />
+                    <Metric label="Avg tick"    value={fmtNs(snapshot.perf.tick_ns_avg)} />
+                    <Metric label="Peak tick"   value={fmtNs(snapshot.perf.tick_ns_peak)} />
+                    <Metric label="Fatigue"     value={`${fatiguePct}%`} />
                   </div>
                 </section>
-              )}
 
-              {sensorium && <SensoriumCard s={sensorium} />}
-            </>
-          )}
+                <section className="card">
+                  <h2>Memory</h2>
+                  <div className="metrics-row">
+                    <Metric label="Tokens"      value={snapshot.over_domain.total_tokens.toLocaleString()} />
+                    <Metric label="Connections" value={snapshot.over_domain.total_connections.toLocaleString()} />
+                    <Metric label="Traces"      value={snapshot.traces_count.toLocaleString()} />
+                    <Metric label="Tension"     value={snapshot.tension_count.toString()} />
+                    <Metric label="Skills"      value={snapshot.skills_count.toString()} />
+                    <Metric label="Dreams"      value={snapshot.dream_phase_stats.cycles_completed.toString()} />
+                    <Metric label="Vetoes"      value={snapshot.guardian_stats.total_vetoes.toString()} />
+                  </div>
+                </section>
 
-          {tab === 'domains'      && <Domains />}
-          {tab === 'traces'       && <Traces />}
-          {tab === 'internals'    && <Internals />}
-          {tab === 'conversation' && <Conversation />}
-          {tab === 'phase-c'      && <PhaseC />}
-          {tab === 'patterns'     && <Patterns />}
-          {tab === 'charts'       && <Charts />}
-        </main>
-      )}
+                <section className="card">
+                  <h2>Fatigue</h2>
+                  <FatigueBar current={snapshot.fatigue.current} threshold={snapshot.fatigue.threshold} />
+                </section>
+
+                {snapshot.phase_c && pendingCount > 0 && (
+                  <AdvisoryQueue
+                    advisories={snapshot.phase_c.pending_advisories}
+                    currentEvent={snapshot.current_event}
+                  />
+                )}
+
+                {snapshot.frame_weaver_stats && (
+                  <section className="card">
+                    <h2>FrameWeaver</h2>
+                    <div className="metrics-row">
+                      <Metric label="Frames"          value={snapshot.frame_weaver_stats.total_frames.toString()} />
+                      <Metric label="In sutra"         value={snapshot.frame_weaver_stats.frames_in_sutra.toString()} />
+                      <Metric label="Promotions/wake"  value={snapshot.frame_weaver_stats.promotions_since_wake.toString()} />
+                    </div>
+                  </section>
+                )}
+
+                {sensorium && <SensoriumCard s={sensorium} />}
+              </>
+            )}
+
+            {tab === 'domains'      && <Domains />}
+            {tab === 'traces'       && <Traces />}
+            {tab === 'internals'    && <Internals />}
+            {tab === 'conversation' && <Conversation />}
+            {tab === 'phase-c'      && <PhaseC />}
+            {tab === 'patterns'     && <Patterns />}
+            {tab === 'charts'       && <Charts />}
+          </main>
+        )}
+      </div>
     </div>
   );
 }
