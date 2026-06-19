@@ -211,25 +211,25 @@ impl LabHandle {
         let root = self.repo_root.to_string_lossy().to_string();
         match job {
             "obs" => {
-                let c = corpus.unwrap_or_else(|| "config/obs/corpus_large.yaml".to_string());
+                let c = corpus.unwrap_or_else(|| "config/obs/corpus_showcase.yaml".to_string());
                 Some(vec![
                     format!("{root}/target/release/axiom-observe"),
                     c,
                     "showcase/obs_out".to_string(),
-                    "config/anchors".to_string(),
+                    "config".to_string(),
                 ])
             }
             "obs_quick" => Some(vec![
                 format!("{root}/target/release/axiom-observe"),
                 "config/obs/corpus_mixed.yaml".to_string(),
                 "showcase/obs_out".to_string(),
-                "config/anchors".to_string(),
+                "config".to_string(),
             ]),
             "obs_real" => Some(vec![
                 format!("{root}/target/release/axiom-observe"),
                 "config/obs/corpus_real.yaml".to_string(),
-                "obs_out".to_string(),
-                "config/anchors".to_string(),
+                "showcase/obs_out".to_string(),
+                "config".to_string(),
             ]),
             "bench_hot" => Some(vec![
                 "cargo".to_string(),
