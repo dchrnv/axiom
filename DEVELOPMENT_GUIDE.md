@@ -144,7 +144,7 @@ Axiom/
 
 ```bash
 # Сборка и тесты
-cargo test --workspace          # 1816 тестов (all features: --features telegram,opensearch,serde,adapters)
+cargo test --workspace          # 1793 тестов · 0 failed (2026-06-19)
 cargo build --release
 
 # Запуск одной командой

@@ -1,13 +1,32 @@
 # AXIOM Status
 
-**Обновлено:** 2026-06-14 (v84)
+**Обновлено:** 2026-06-19 (v85)
 **Правила разработки:** [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md)
 
 ---
 
 ## Текущее состояние
 
-**1816 тестов (all features), TEST-TD-01 — pre-existing (DEFERRED)**
+**1793 тестов · 0 failed · 8 ignored** (2026-06-19)
+
+OBS-REAL-01 ✅ (2026-06-19): первый прогон на реальных текстах + инфраструктура.
+  showcase.sh: default CORPUS → corpus_real.yaml; anchor path config/anchors → config (crystal 107 гр.).
+  lab.rs: obs/obs_real через bash -c + showcase.sh --obs-only → SHOWCASE.md собирается автоматически.
+    obs_real: bash -c "AXIOM_CORPUS=corpus_real.yaml showcase.sh --obs-only"
+    obs (synthetic): bash -c "AXIOM_CORPUS=corpus_showcase.yaml showcase.sh --obs-only"
+    obs_quick: прямой axiom-observe → obs_out/ (быстрая проверка).
+  Lab.tsx: OBS Real первым, obs переименован в OBS Synthetic.
+  justfile: +obs-synthetic (синтетика); showcase default → corpus_real.yaml.
+  corpus_real.yaml: комментарий config/anchors → config.
+  Результаты (17 файлов, 300K тиков): 72.3% accuracy, 64 дилеммы, meta_perception.
+
+FIX-DECOMP-01 ✅ (2026-06-19): unreachable_patterns в decomposition_table.rs.
+  Удалены 34 дублирующихся паттерна в match word_signals() (39 → 0 предупреждений).
+  Дубли: слова из подсистем time/values/music/morality повторялись в секциях D1-D8, L1-L8.
+
+TEST-TEXTS-01 ✅ (2026-06-19): авто-тест директории реальных текстов.
+  ingest_texts_dir_test.rs: автодискавери всех .md/.txt в corpora/texts/.
+  Новый файл в директории → автоматически попадает в тест без изменения кода.
 
 CORPUS-TD-01 ✅ (2026-06-14): реальный текстовый корпус + OBS Real кнопка.
   corpus.rs: +content_file (ссылка на .txt/.md), +texts_dir (батч-импорт директорий), поддержка .md.
