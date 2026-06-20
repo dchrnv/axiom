@@ -1,7 +1,26 @@
 # Axiom — Отложенные задачи
 
-**Версия:** 86.0
-**Обновлён:** 2026-06-14
+**Версия:** 87.0
+**Обновлён:** 2026-06-20
+
+---
+
+## axiom-runtime
+
+### EMERGENT-APPROVE-01 — approve emergent candidates после готовности C2+
+
+**Где:** `crates/axiom-runtime/src/over_domain/neural_advisor/` + Workstation Lab
+
+OBS на реальных текстах показал `Emergent pending | 8`, O7★50834, O8★7528.
+Апрув заблокирован до готовности сложных примитивов (C2+ композиция):
+- Сейчас все 1059 Frame-анкеров — C1 атомы, `composition_store = 0`
+- Апрувить паттерны из C1 атомов = признавать подсистему по отдельным буквам
+- H1 механизм (emergent → cluster → SubsystemCandidate → новая подсистема) корректен,
+  но требует работающей иерархии C1→C7 в quality input
+
+**Блокер:** FRACTAL-C2-01 (FractalChain C2 — Frame из Frames).
+
+**Когда:** после того как composition_store начнёт наполняться (FrExp содержит C2+ узлы).
 
 ---
 

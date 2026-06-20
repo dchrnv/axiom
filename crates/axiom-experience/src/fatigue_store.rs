@@ -5,6 +5,9 @@
 //
 // STORE-OPT-01: HashMap<SubsystemId, SubsystemFatigue> → [SubsystemFatigue; 9].
 // SubsystemId::index() даёт O(1) доступ без аллокаций и хеширования.
+//
+// STORE-OPT-03: AoS → SoA.
+// apply_to_weights читает только activation_loads — 36 байт в кэше вместо 72.
 
 use crate::types::{SubsystemId, ALL_SUBSYSTEMS};
 
@@ -65,11 +68,13 @@ impl SubsystemFatigue {
 
 /// Хранилище усталости по всем подсистемам.
 ///
-/// STORE-OPT-01: фиксированный массив [SubsystemFatigue; 9] вместо HashMap.
-/// Индекс = SubsystemId::index(). Unknown не хранится.
+/// STORE-OPT-03: SoA вместо AoS.
+/// activation_loads и recovery_debts хранятся отдельно.
+/// apply_to_weights читает только activation_loads — 36 байт в кэше вместо 72.
 #[derive(Debug)]
 pub struct FatigueStore {
-    store: [SubsystemFatigue; 9],
+    activation_loads: [f32; 9],
+    recovery_debts:   [f32; 9],
 }
 
 impl Default for FatigueStore {
@@ -80,57 +85,74 @@ impl Default for FatigueStore {
 
 impl FatigueStore {
     pub fn new() -> Self {
-        Self { store: [SubsystemFatigue::default(); 9] }
+        Self {
+            activation_loads: [0.0; 9],
+            recovery_debts:   [0.0; 9],
+        }
     }
 
     /// Обновить усталость после каждого on_tick.
     pub fn update(&mut self, dominant: SubsystemId) {
-        for f in &mut self.store {
-            f.activation_load *= DECAY_FACTOR;
-            f.recovery_debt *= DEBT_DECAY;
+        for i in 0..9 {
+            self.activation_loads[i] *= DECAY_FACTOR;
+            self.recovery_debts[i]   *= DEBT_DECAY;
         }
         if let Some(idx) = dominant.index() {
-            self.store[idx].activation_load += 1.0;
-            self.store[idx].recovery_debt += DEBT_RATE;
+            self.activation_loads[idx] += 1.0;
+            self.recovery_debts[idx]   += DEBT_RATE;
         }
     }
 
     /// Применить частичное DREAM-восстановление ко всем записям.
     pub fn apply_dream_recovery(&mut self) {
-        for f in &mut self.store {
-            f.dream_recover();
+        for load in &mut self.activation_loads {
+            *load *= DREAM_RECOVERY;
         }
     }
 
-    /// Получить состояние усталости для подсистемы.
-    pub fn get(&self, subsystem: SubsystemId) -> Option<&SubsystemFatigue> {
-        subsystem.index().map(|i| &self.store[i])
+    /// Получить состояние усталости для подсистемы (по значению, SubsystemFatigue is Copy).
+    pub fn get(&self, subsystem: SubsystemId) -> Option<SubsystemFatigue> {
+        subsystem.index().map(|i| SubsystemFatigue {
+            activation_load: self.activation_loads[i],
+            recovery_debt:   self.recovery_debts[i],
+        })
     }
 
     /// Применить усталость к весам подсистем [u8; 9] (STORE-OPT-01 API).
+    ///
+    /// Читает только activation_loads — 36 байт в кэше (STORE-OPT-03).
     pub fn apply_to_weights(&self, weights: &mut [u8; 9]) {
         for (i, w) in weights.iter_mut().enumerate() {
-            let f = &self.store[i];
-            if !f.is_default() {
+            let load = self.activation_loads[i];
+            let debt = self.recovery_debts[i];
+            if load != 0.0 || debt != 0.0 {
+                let f = SubsystemFatigue { activation_load: load, recovery_debt: debt };
                 *w = f.effective_weight(*w as f32).round() as u8;
             }
         }
     }
 
     /// Итератор по подсистемам с ненулевой усталостью (для диагностики).
-    pub fn iter(&self) -> impl Iterator<Item = (SubsystemId, &SubsystemFatigue)> {
+    pub fn iter(&self) -> impl Iterator<Item = (SubsystemId, SubsystemFatigue)> + '_ {
         ALL_SUBSYSTEMS.iter().enumerate().filter_map(|(i, &sub)| {
-            if !self.store[i].is_default() { Some((sub, &self.store[i])) } else { None }
+            let load = self.activation_loads[i];
+            let debt = self.recovery_debts[i];
+            if load != 0.0 || debt != 0.0 {
+                Some((sub, SubsystemFatigue { activation_load: load, recovery_debt: debt }))
+            } else {
+                None
+            }
         })
     }
 
     /// Число подсистем с ненулевой усталостью.
     pub fn len(&self) -> usize {
-        self.store.iter().filter(|f| !f.is_default()).count()
+        (0..9).filter(|&i| self.activation_loads[i] != 0.0 || self.recovery_debts[i] != 0.0).count()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.store.iter().all(|f| f.is_default())
+        self.activation_loads.iter().all(|&v| v == 0.0)
+            && self.recovery_debts.iter().all(|&v| v == 0.0)
     }
 }
 

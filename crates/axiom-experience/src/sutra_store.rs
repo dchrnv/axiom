@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024-2026 Chernov Denys
 //
-// SutraStore — объединённое хранилище per-sutra данных (STORE-OPT-02).
+// SutraStore — объединённое хранилище per-sutra данных (STORE-OPT-02 + STORE-OPT-04).
 //
-// Заменяет SutraDepthStore + InterpretationProfileStore + ModalityStore
-// одним HashMap<u32, SutraRecord>. Один lookup вместо трёх.
+// STORE-OPT-04: HashMap<u32, SutraRecord> → SoA + вторичный индекс.
+// Параллельные Vec'ы для cache-friendly сканирования колонок.
+// Вторичный индекс index: HashMap<u32, usize> для O(1) поиска по sutra_id.
 //
-// SutraRecord живёт только когда хотя бы одно из полей заполнено.
+// dominant_primary_as_u8() и frames_with_primary() сканируют contiguous profiles-Vec.
+// avg_depths() сканирует contiguous depths-Vec.
+// Удаление: swap_remove + починить index для перемещённого элемента.
 
 use std::collections::HashMap;
 
@@ -20,15 +23,12 @@ use crate::{
     ALL_SUBSYSTEMS,
 };
 
-/// Все данные, привязанные к одному sutra_id.
+/// Все данные, привязанные к одному sutra_id (публичная структура для совместимости).
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SutraRecord {
-    /// Глубина укоренённости (None = не создана).
     pub depth: Option<SutraDepthEntry>,
-    /// Профиль интерпретации (None = ещё не оценён).
     pub profile: Option<InterpretationProfile>,
-    /// Модальность (Text по умолчанию).
     pub modality: Modality,
 }
 
@@ -42,14 +42,28 @@ impl SutraRecord {
     }
 }
 
-/// Объединённое per-sutra хранилище (STORE-OPT-02).
-///
-/// Заменяет три отдельных HashMap одним.
-/// Запись создаётся при первом обращении, удаляется когда становится пустой.
-#[derive(Debug, Default, Clone)]
+/// Объединённое per-sutra хранилище (STORE-OPT-04: SoA + вторичный индекс).
+#[derive(Debug, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SutraStore {
-    records: HashMap<u32, SutraRecord>,
+    /// sutra_id → позиция в параллельных Vec'ах.
+    index: HashMap<u32, usize>,
+    sutra_ids:  Vec<u32>,
+    depths:     Vec<Option<SutraDepthEntry>>,
+    profiles:   Vec<Option<InterpretationProfile>>,
+    modalities: Vec<Modality>,
+}
+
+impl Clone for SutraStore {
+    fn clone(&self) -> Self {
+        Self {
+            index:      self.index.clone(),
+            sutra_ids:  self.sutra_ids.clone(),
+            depths:     self.depths.clone(),
+            profiles:   self.profiles.clone(),
+            modalities: self.modalities.clone(),
+        }
+    }
 }
 
 impl SutraStore {
@@ -57,26 +71,72 @@ impl SutraStore {
         Self::default()
     }
 
+    // ── Внутренние helpers ───────────────────────────────────────────────────
+
+    /// Найти или создать слот для sutra_id. Возвращает индекс в Vec'ах.
+    fn slot_or_create(&mut self, sutra_id: u32) -> usize {
+        if let Some(&pos) = self.index.get(&sutra_id) {
+            return pos;
+        }
+        let pos = self.sutra_ids.len();
+        self.sutra_ids.push(sutra_id);
+        self.depths.push(None);
+        self.profiles.push(None);
+        self.modalities.push(Modality::Text);
+        self.index.insert(sutra_id, pos);
+        pos
+    }
+
+    /// Удалить слот по позиции (swap_remove + фикс индекса).
+    fn remove_at(&mut self, pos: usize) {
+        let removed_id = self.sutra_ids[pos];
+        let last = self.sutra_ids.len() - 1;
+        self.sutra_ids.swap_remove(pos);
+        self.depths.swap_remove(pos);
+        self.profiles.swap_remove(pos);
+        self.modalities.swap_remove(pos);
+        self.index.remove(&removed_id);
+        if pos < last {
+            // Элемент из last переместился на pos
+            let moved_id = self.sutra_ids[pos];
+            self.index.insert(moved_id, pos);
+        }
+    }
+
+    fn slot_is_empty(&self, pos: usize) -> bool {
+        self.depths[pos].is_none()
+            && self.profiles[pos].is_none()
+            && matches!(self.modalities[pos], Modality::Text)
+    }
+
+    fn cleanup_if_empty(&mut self, pos: usize) {
+        if self.slot_is_empty(pos) {
+            self.remove_at(pos);
+        }
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
-    // Depth (ex-SutraDepthStore)
+    // Depth
     // ═══════════════════════════════════════════════════════════════════════
 
     pub fn depth(&self, sutra_id: u32) -> Option<&SutraDepthEntry> {
-        self.records.get(&sutra_id)?.depth.as_ref()
+        let &pos = self.index.get(&sutra_id)?;
+        self.depths[pos].as_ref()
     }
 
     pub fn depth_mut(&mut self, sutra_id: u32) -> Option<&mut SutraDepthEntry> {
-        self.records.get_mut(&sutra_id)?.depth.as_mut()
+        let &pos = self.index.get(&sutra_id)?;
+        self.depths[pos].as_mut()
     }
 
     pub fn depth_or_create(&mut self, sutra_id: u32) -> &mut SutraDepthEntry {
-        let rec = self.records.entry(sutra_id).or_insert_with(SutraRecord::new_empty);
-        rec.depth.get_or_insert_with(|| SutraDepthEntry::new(sutra_id))
+        let pos = self.slot_or_create(sutra_id);
+        self.depths[pos].get_or_insert_with(|| SutraDepthEntry::new(sutra_id))
     }
 
     pub fn register_primitive(&mut self, sutra_id: u32) {
-        let rec = self.records.entry(sutra_id).or_insert_with(SutraRecord::new_empty);
-        rec.depth.get_or_insert_with(|| SutraDepthEntry::new_primitive(sutra_id));
+        let pos = self.slot_or_create(sutra_id);
+        self.depths[pos].get_or_insert_with(|| SutraDepthEntry::new_primitive(sutra_id));
     }
 
     pub fn apply_evidence(&mut self, sutra_id: u32, octant: usize, evidence: u16, current_event: u64) {
@@ -101,8 +161,8 @@ impl SutraStore {
     }
 
     pub fn apply_global_decay(&mut self, current_event: u64) {
-        for rec in self.records.values_mut() {
-            if let Some(ref mut entry) = rec.depth {
+        for d in &mut self.depths {
+            if let Some(ref mut entry) = d {
                 if entry.is_primitive() { continue; }
                 for d in &mut entry.depth_per_octant {
                     *d = d.saturating_sub(DECAY_PER_CYCLE);
@@ -120,18 +180,18 @@ impl SutraStore {
     }
 
     pub fn depth_remove(&mut self, sutra_id: u32) {
-        if let Some(rec) = self.records.get_mut(&sutra_id) {
-            rec.depth = None;
-            if rec.is_empty() { self.records.remove(&sutra_id); }
+        if let Some(&pos) = self.index.get(&sutra_id) {
+            self.depths[pos] = None;
+            self.cleanup_if_empty(pos);
         }
     }
 
     pub fn depth_len(&self) -> usize {
-        self.records.values().filter(|r| r.depth.is_some()).count()
+        self.depths.iter().filter(|d| d.is_some()).count()
     }
 
     pub fn avg_depths(&self) -> [u32; 8] {
-        let entries: Vec<_> = self.records.values().filter_map(|r| r.depth.as_ref()).collect();
+        let entries: Vec<_> = self.depths.iter().filter_map(|d| d.as_ref()).collect();
         if entries.is_empty() { return [0; 8]; }
         let mut sums = [0u64; 8];
         for e in &entries {
@@ -144,39 +204,41 @@ impl SutraStore {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Profile (ex-InterpretationProfileStore)
+    // Profile
     // ═══════════════════════════════════════════════════════════════════════
 
     pub fn profile(&self, sutra_id: u32) -> Option<&InterpretationProfile> {
-        self.records.get(&sutra_id)?.profile.as_ref()
+        let &pos = self.index.get(&sutra_id)?;
+        self.profiles[pos].as_ref()
     }
 
     pub fn profile_mut(&mut self, sutra_id: u32) -> Option<&mut InterpretationProfile> {
-        self.records.get_mut(&sutra_id)?.profile.as_mut()
+        let &pos = self.index.get(&sutra_id)?;
+        self.profiles[pos].as_mut()
     }
 
     pub fn insert_profile(&mut self, profile: InterpretationProfile) {
         let id = profile.frame_anchor_sutra_id;
-        let rec = self.records.entry(id).or_insert_with(SutraRecord::new_empty);
-        rec.profile = Some(profile);
+        let pos = self.slot_or_create(id);
+        self.profiles[pos] = Some(profile);
     }
 
     pub fn remove_profile(&mut self, sutra_id: u32) {
-        if let Some(rec) = self.records.get_mut(&sutra_id) {
-            rec.profile = None;
-            if rec.is_empty() { self.records.remove(&sutra_id); }
+        if let Some(&pos) = self.index.get(&sutra_id) {
+            self.profiles[pos] = None;
+            self.cleanup_if_empty(pos);
         }
     }
 
     pub fn profile_len(&self) -> usize {
-        self.records.values().filter(|r| r.profile.is_some()).count()
+        self.profiles.iter().filter(|p| p.is_some()).count()
     }
 
     pub fn frames_with_primary<'a>(
         &'a self, subsystem: SubsystemId,
     ) -> impl Iterator<Item = &'a InterpretationProfile> {
-        self.records.values()
-            .filter_map(|r| r.profile.as_ref())
+        self.profiles.iter()
+            .filter_map(|p| p.as_ref())
             .filter(move |p| p.primary == subsystem)
     }
 
@@ -187,52 +249,63 @@ impl SutraStore {
     }
 
     pub fn dominant_primary_as_u8(&self) -> Option<u8> {
-        let profiles: Vec<_> = self.records.values().filter_map(|r| r.profile.as_ref()).collect();
-        if profiles.is_empty() { return None; }
         let mut counts = [0u32; 10];
-        for p in &profiles {
+        let mut any = false;
+        for p in self.profiles.iter().filter_map(|p| p.as_ref()) {
             let idx = p.primary.index().unwrap_or(9);
             counts[idx] += 1;
+            any = true;
         }
+        if !any { return None; }
         counts.iter().enumerate().max_by_key(|&(_, &v)| v).map(|(i, _)| i as u8)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    // Modality (ex-ModalityStore)
+    // Modality
     // ═══════════════════════════════════════════════════════════════════════
 
     pub fn modality(&self, sutra_id: u32) -> Modality {
-        self.records.get(&sutra_id).map(|r| r.modality).unwrap_or(Modality::Text)
+        self.index.get(&sutra_id)
+            .map(|&pos| self.modalities[pos])
+            .unwrap_or(Modality::Text)
     }
 
     pub fn set_modality(&mut self, sutra_id: u32, modality: Modality) {
-        let rec = self.records.entry(sutra_id).or_insert_with(SutraRecord::new_empty);
-        rec.modality = modality;
+        let pos = self.slot_or_create(sutra_id);
+        self.modalities[pos] = modality;
     }
 
-    /// Удалить записи с sutra_id не из known_ids (используется ModalityStore::retain_known).
     pub fn retain_modality_known(&mut self, known_ids: &[u32]) {
-        self.records.retain(|id, rec| {
-            if known_ids.contains(id) {
-                true
-            } else {
-                // Сбросить модальность к дефолту; если запись пуста — удалить
-                rec.modality = Modality::Text;
-                !rec.is_empty()
+        // Собираем позиции для удаления (итерируем в обратном порядке для swap_remove)
+        let to_reset: Vec<usize> = self.sutra_ids.iter().enumerate()
+            .filter(|(_, id)| !known_ids.contains(id))
+            .map(|(pos, _)| pos)
+            .collect();
+
+        // Сбрасываем модальность к дефолту; если запись пустая — удаляем
+        // Итерируем в обратном порядке чтобы swap_remove не сломал индексы
+        let mut to_remove: Vec<usize> = Vec::new();
+        for pos in to_reset {
+            self.modalities[pos] = Modality::Text;
+            if self.slot_is_empty(pos) {
+                to_remove.push(pos);
             }
-        });
+        }
+        to_remove.sort_unstable_by(|a, b| b.cmp(a));
+        for pos in to_remove {
+            self.remove_at(pos);
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
     // Общее
     // ═══════════════════════════════════════════════════════════════════════
 
-    pub fn len(&self) -> usize { self.records.len() }
-    pub fn is_empty(&self) -> bool { self.records.is_empty() }
+    pub fn len(&self) -> usize { self.sutra_ids.len() }
+    pub fn is_empty(&self) -> bool { self.sutra_ids.is_empty() }
 
-    /// Итератор по всем sutra_id с данными.
     pub fn ids(&self) -> impl Iterator<Item = u32> + '_ {
-        self.records.keys().copied()
+        self.sutra_ids.iter().copied()
     }
 }
 
@@ -254,7 +327,6 @@ mod tests {
         let mut store = SutraStore::new();
         store.depth_or_create(1);
         store.insert_profile(make_profile(1, SubsystemId::Writing));
-        // Один record для sutra_id=1
         assert_eq!(store.len(), 1);
         assert!(store.depth(1).is_some());
         assert!(store.profile(1).is_some());
@@ -267,7 +339,7 @@ mod tests {
         assert_eq!(store.depth(1).unwrap().depth_per_octant[3], 100);
         store.register_primitive(2);
         assert!(store.depth(2).unwrap().is_primitive());
-        store.apply_evidence(2, 0, 50, 2); // примитив не меняется
+        store.apply_evidence(2, 0, 50, 2);
         assert_eq!(store.depth(2).unwrap().depth_per_octant[0], PRIMITIVE_DEPTH);
     }
 
@@ -293,7 +365,7 @@ mod tests {
         store.set_modality(2, Modality::Vision);
         store.retain_modality_known(&[1]);
         assert_eq!(store.modality(1), Modality::Vision);
-        assert_eq!(store.modality(2), Modality::Text); // сброшен
+        assert_eq!(store.modality(2), Modality::Text);
     }
 
     #[test]
@@ -312,5 +384,43 @@ mod tests {
         store.apply_global_decay(2);
         assert_eq!(store.depth(1).unwrap().depth_per_octant[0], PRIMITIVE_DEPTH);
         assert_eq!(store.depth(2).unwrap().depth_per_octant[0], 50 - DECAY_PER_CYCLE);
+    }
+
+    #[test]
+    fn test_swap_remove_index_integrity() {
+        let mut store = SutraStore::new();
+        // Вставляем 3 записи
+        store.depth_or_create(10);
+        store.depth_or_create(20);
+        store.depth_or_create(30);
+        assert_eq!(store.len(), 3);
+        // Удаляем среднюю — swap_remove переставляет 30 на место 20
+        store.depth_remove(20);
+        assert_eq!(store.len(), 2);
+        // Обе оставшиеся должны быть доступны
+        assert!(store.depth(10).is_some());
+        assert!(store.depth(30).is_some());
+        assert!(store.depth(20).is_none());
+    }
+
+    #[test]
+    fn test_depth_len_and_avg() {
+        let mut store = SutraStore::new();
+        store.apply_evidence(1, 0, 200, 1);
+        store.apply_evidence(2, 0, 100, 1);
+        assert_eq!(store.depth_len(), 2);
+        let avg = store.avg_depths();
+        assert!(avg[0] > 0);
+    }
+
+    #[test]
+    fn test_clone() {
+        let mut store = SutraStore::new();
+        store.depth_or_create(1);
+        store.insert_profile(make_profile(2, SubsystemId::Logic));
+        let cloned = store.clone();
+        assert_eq!(cloned.len(), store.len());
+        assert!(cloned.depth(1).is_some());
+        assert!(cloned.profile(2).is_some());
     }
 }
