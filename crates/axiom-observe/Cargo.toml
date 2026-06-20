@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 axiom-genome   = { path = "../axiom-genome" }
 axiom-config   = { path = "../axiom-config" }
+axiom-core     = { path = "../axiom-core" }
 axiom-runtime  = { path = "../axiom-runtime" }
 axiom-agent    = { path = "../axiom-agent" }
 axiom-ucl      = { path = "../axiom-ucl" }

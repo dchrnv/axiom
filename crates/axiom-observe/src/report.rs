@@ -54,6 +54,8 @@ pub fn generate_markdown(
             last.dominant_octant.map_or("none".into(), |o| o.to_string())
         ));
         out.push_str(&format!("| Depth store entries | {} |\n", last.depth_store_len));
+        out.push_str(&format!("| Frames in EXPERIENCE | {} |\n", last.frames_in_experience));
+        out.push_str(&format!("| Frames active in EXP | {} |\n", last.frames_active_in_experience));
         out.push_str(&format!("| Emergent pending | {} |\n", last.emergent_pending));
         out.push_str(&format!("| Emergent approved | {} |\n", last.emergent_approved));
         out.push_str(&format!("| Experience traces | {} |\n", last.experience_traces));
@@ -75,12 +77,13 @@ pub fn generate_markdown(
 
     // 3. Experience trace growth timeline
     out.push_str("## Experience Trace Growth\n\n");
-    out.push_str("| Tick | Exp traces | Tension | Frames | Profiles | ShellSim |\n|---|---|---|---|---|---|\n");
+    out.push_str("| Tick | Exp traces | Tension | Frames | FrExp | FrActive | Profiles | ShellSim |\n|---|---|---|---|---|---|---|---|\n");
     for snap in snapshots {
         out.push_str(&format!(
-            "| {} | {} | {} | {} | {} | {:.3} |\n",
+            "| {} | {} | {} | {} | {} | {} | {} | {:.3} |\n",
             snap.tick, snap.experience_traces, snap.tension_traces,
-            snap.frame_count, snap.profile_count, snap.avg_shell_similarity
+            snap.frame_count, snap.frames_in_experience, snap.frames_active_in_experience,
+            snap.profile_count, snap.avg_shell_similarity
         ));
     }
     out.push('\n');

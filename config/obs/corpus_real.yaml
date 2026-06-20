@@ -12,8 +12,10 @@ seed_file: ../../seeds/all_subsystems_c1.yaml
 ticks_total: 300000
 snapshot_every: 3000
 shards: 4
-inject_every_default: 200
-inject_count_default: 1500
+# inject_every=500 даёт ~300 idle тиков между инъекциями → DREAM срабатывает (idle_threshold=200).
+# Прежний inject_every=200 = ровно порогу, DREAM не запускался → depth=0.
+inject_every_default: 500
+inject_count_default: 600
 
 texts_dir:
   - path: ../../corpora/writing

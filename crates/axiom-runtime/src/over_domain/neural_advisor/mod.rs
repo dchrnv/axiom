@@ -341,13 +341,13 @@ impl OverDomainComponent for NeuralAdvisor {
             None => return Ok(vec![]),
         };
 
-        // Список активных Frame-анкеров
+        // Frame-анкеры — структурные записи, не живые токены.
+        // Не фильтруем по state: анкер может перейти в STATE_SLEEPING под давлением
+        // домена (реальные тексты), но NeuralAdvisor должен их находить всегда.
         let frame_anchors: Vec<(u32, u64)> = exp_state
             .tokens
             .iter()
-            .filter(|t| {
-                (t.type_flags & TOKEN_FLAG_FRAME_ANCHOR) != 0 && t.state == STATE_ACTIVE
-            })
+            .filter(|t| (t.type_flags & TOKEN_FLAG_FRAME_ANCHOR) != 0)
             .map(|t| (t.sutra_id, t.last_event_id))
             .collect();
 

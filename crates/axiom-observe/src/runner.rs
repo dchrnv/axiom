@@ -338,6 +338,27 @@ impl ObsRunner {
             },
             dilemma_active: cr.dilemma_store().active_count(),
             dilemma_resolved: cr.dilemma_store().resolved.len(),
+            frames_in_experience: {
+                use axiom_core::TOKEN_FLAG_FRAME_ANCHOR;
+                let exp_id = self.engine.ashti.level_id() * 100 + 9;
+                self.engine.ashti.index_of(exp_id)
+                    .and_then(|i| self.engine.ashti.state(i))
+                    .map(|s| s.tokens.iter()
+                        .filter(|t| (t.type_flags & TOKEN_FLAG_FRAME_ANCHOR) != 0)
+                        .count())
+                    .unwrap_or(0)
+            },
+            frames_active_in_experience: {
+                use axiom_core::{TOKEN_FLAG_FRAME_ANCHOR, STATE_ACTIVE};
+                let exp_id = self.engine.ashti.level_id() * 100 + 9;
+                self.engine.ashti.index_of(exp_id)
+                    .and_then(|i| self.engine.ashti.state(i))
+                    .map(|s| s.tokens.iter()
+                        .filter(|t| (t.type_flags & TOKEN_FLAG_FRAME_ANCHOR) != 0
+                            && t.state == STATE_ACTIVE)
+                        .count())
+                    .unwrap_or(0)
+            },
         }
     }
 }

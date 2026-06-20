@@ -35,6 +35,14 @@ pub struct TickSnapshot {
     /// Resolved dilemmas accumulated since run start.
     #[serde(default)]
     pub dilemma_resolved: usize,
+    /// Frame anchors in raw EXPERIENCE domain (domain 109) with TOKEN_FLAG_FRAME_ANCHOR.
+    /// Counts STATE_ACTIVE + STATE_SLEEPING — не фильтрует по state.
+    /// Диагностика: если >0 но depth_store_len=0, анкеры есть но NeuralAdvisor их не видит.
+    #[serde(default)]
+    pub frames_in_experience: usize,
+    /// Frame anchors with STATE_ACTIVE в домене 109 (те что NeuralAdvisor должен видеть).
+    #[serde(default)]
+    pub frames_active_in_experience: usize,
 }
 
 /// Event recorded when a text is injected, with routing diagnostics.
