@@ -718,17 +718,23 @@ impl AxiomEngine {
             let input_hash = fnv1a_token_hash(&token);
             let (max_passes, min_coherence) = self.maya_multipass_params();
 
+            // Сохраняем stable_id до move токена в route_token.
+            // Одно слово = один sutra_id везде: в SUTRA, MAYA и EXPERIENCE.
+            // Тот же текст → тот же lineage_hash → тот же Frame-анкер → ReinforceFrame вместо дубля.
+            let token_stable_id = token.sutra_id;
+
             let ucl_result =
                 make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1);
             let routing = orchestrator::route_token(self, token);
 
             // Разместить входной токен в MAYA для compute_energies (E1 fix) и FrameWeaver (E2 fix).
-            // valence=1: позволяет sleep_oldest_active_token вытеснять старые токены при переполнении.
+            // Используем token_stable_id: одно слово = один sutra_id в MAYA.
+            // Тот же паттерн слов → одинаковые participant sutra_id → одинаковый lineage_hash Frame.
             // CR-TD-01: токен добавляется во frontier через push_to_frontier → check_decay работает.
             {
                 let maya_id = self.ashti.level_id() * 100 + 10;
                 let mass = (p.mass.round() as u8).max(50);
-                let mut maya_tok = Token::new(event_id as u32, maya_id, input_position, event_id);
+                let mut maya_tok = Token::new(token_stable_id, maya_id, input_position, event_id);
                 maya_tok.mass = mass;
                 maya_tok.temperature = p.temperature.round().clamp(0.0, 255.0) as u8;
                 maya_tok.valence = 1;
