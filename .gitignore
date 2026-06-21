@@ -68,23 +68,11 @@ docs/source/_build/
 target/
 Cargo.lock
 
-# Internal documentation (development history and specs)
-docs/arch/
-docs/_archive/
-docs/changelogs/
-docs/performance/
-docs/specs/
-docs/benchmarks/
-docs/api/
-docs/client-libraries/
-docs/completion/
-docs/examples/
-docs/jupyter/
-docs/legal/
+# Documentation
+docs/
 
 # Internal development files
 reference-map.md
-docs/BLUEPRINT.md
 PERF_NOTES.md
 .claude/settings.local.json
 .claude/worktrees/
