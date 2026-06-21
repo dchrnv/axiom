@@ -74,6 +74,8 @@ docs/
 # Internal development files
 reference-map.md
 PERF_NOTES.md
+DEFERRED.md
+INVARIANTS.md
 .claude/settings.local.json
 .claude/worktrees/
 
