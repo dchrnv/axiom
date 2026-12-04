@@ -8,7 +8,7 @@ import math, os, re, sys
 # Изменение меньше порога считаем шумом: на ноутбуке с фоном ±10% — погода.
 NOISE_PCT = 15.0
 
-UNITS = {"ns": 1e-9, "µs": 1e-6, "us": 1e-6, "ms": 1e-3, "s": 1.0}
+UNITS = {"ps": 1e-12, "ns": 1e-9, "µs": 1e-6, "us": 1e-6, "ms": 1e-3, "s": 1.0}
 
 def secs(v, u): return float(v) * UNITS[u]
 

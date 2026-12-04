@@ -25,9 +25,9 @@ mkdir -p stand/reports/bench
 } > "$log"
 
 if [ "$name" = "all" ]; then
-  cargo bench -p axiom-bench -- "$@" 2>&1 | grep -v -E '^(warning|\s+(-->|\||=|[0-9]+ \|)|\.\.\.)' | tee -a "$log"
+  cargo bench -p axiom-bench -- "$@" 2>&1 | grep -v -E '^(warning|\s+(-->|\||=|[0-9]+ \|)|[0-9]+ \||\.\.\.)' | tee -a "$log"
 else
-  cargo bench -p axiom-bench --bench "$name" -- "$@" 2>&1 | grep -v -E '^(warning|\s+(-->|\||=|[0-9]+ \|)|\.\.\.)' | tee -a "$log"
+  cargo bench -p axiom-bench --bench "$name" -- "$@" 2>&1 | grep -v -E '^(warning|\s+(-->|\||=|[0-9]+ \|)|[0-9]+ \||\.\.\.)' | tee -a "$log"
 fi
 
 echo
