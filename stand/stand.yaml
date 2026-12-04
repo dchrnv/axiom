@@ -4,7 +4,7 @@ llm:
   model: ""                              # пусто = первая загруженная модель
   temperature: 0.0
   seed: 42
-  max_tokens: 200
+  max_tokens: 1500                       # с запасом: модели с размышлениями тратят токены до ответа
   timeout_secs: 180
 repeat: 2            # сколько раз задавать каждый вопрос (проверка повторяемости)
 questions: stand/questions/stihi-2025.yaml

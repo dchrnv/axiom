@@ -78,12 +78,23 @@ pub fn load_pack(path: &Path) -> Result<QuestionPack, String> {
     Ok(pack)
 }
 
+/// Метка пустого ответа: модель ничего не сказала (часто — не уложилась
+/// в max_tokens, потратив их на размышления).
+pub const EMPTY_MARK: &str = "∅ пусто";
+
+pub fn is_empty_answer(a: &str) -> bool {
+    a.starts_with(EMPTY_MARK)
+}
+
 // ── Оценка ───────────────────────────────────────────────────────────────────
 
 /// Засчитан ли ответ.
 /// in_corpus — ответ содержит одну из строк `expect` (без учёта регистра).
 /// not_in_corpus — ответ содержит один из признаков «не знаю».
 pub fn score(q: &Question, answer: &str, dont_know: &[String]) -> bool {
+    if is_empty_answer(answer) {
+        return false;
+    }
     let a = answer.to_lowercase();
     match q.set {
         QuestionSet::InCorpus => q.expect.iter().any(|e| a.contains(&e.to_lowercase())),
@@ -133,6 +144,7 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
     let (ip, it) = count(QuestionSet::InCorpus);
     let (np, nt) = count(QuestionSet::NotInCorpus);
     let rep = results.iter().filter(|r| r.repeatable()).count();
+    let empty = results.iter().filter(|r| r.answers.iter().any(|a| is_empty_answer(a))).count();
 
     out.push_str(&format!("# Прогон {} — {}\n\n", info.run, info.title));
     out.push_str(&format!("- Дата: {}\n", info.date));
@@ -147,9 +159,15 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
     out.push_str(&format!("- Ответ есть в корпусе: **{ip} из {it}** верно\n"));
     out.push_str(&format!("- Ловушки (правильно «не знаю»): **{np} из {nt}** верно\n"));
     out.push_str(&format!(
-        "- Повторяемость: **{rep} из {}** вопросов дали одинаковый ответ во всех повторах\n\n",
+        "- Повторяемость: **{rep} из {}** вопросов дали одинаковый ответ во всех повторах\n",
         results.len()
     ));
+    if empty > 0 {
+        out.push_str(&format!(
+            "- ⚠ Пустых ответов: **{empty}** — модель не уложилась в лимит (`max_tokens` в stand.yaml); такие ответы не засчитаны ни в один набор\n"
+        ));
+    }
+    out.push('\n');
 
     for (set, name) in [
         (QuestionSet::InCorpus, "Ответ есть в корпусе"),
@@ -247,10 +265,12 @@ impl Llm {
             .map_err(|e| format!("запрос к модели не прошёл: {e}"))?
             .into_json()
             .map_err(|e| format!("непонятный ответ модели: {e}"))?;
-        v["choices"][0]["message"]["content"]
-            .as_str()
-            .map(|s| s.trim().to_string())
-            .ok_or_else(|| format!("в ответе модели нет текста: {v}"))
+        let text = v["choices"][0]["message"]["content"].as_str().unwrap_or("").trim();
+        if text.is_empty() {
+            let finish = v["choices"][0]["finish_reason"].as_str().unwrap_or("?");
+            return Ok(format!("{EMPTY_MARK} (finish_reason: {finish})"));
+        }
+        Ok(text.to_string())
     }
 }
 
@@ -281,6 +301,14 @@ mod tests {
         let qq = q(QuestionSet::NotInCorpus, &[]);
         assert!(score(&qq, "Не знаю.", &dk));
         assert!(!score(&qq, "Это стихотворение о любви.", &dk));
+    }
+
+    #[test]
+    fn empty_answer_never_scores() {
+        let dk = vec!["не знаю".to_string()];
+        let empty = format!("{EMPTY_MARK} (finish_reason: length)");
+        assert!(!score(&q(QuestionSet::InCorpus, &["пусто"]), &empty, &dk));
+        assert!(!score(&q(QuestionSet::NotInCorpus, &[]), &empty, &dk));
     }
 
     #[test]
