@@ -35,6 +35,8 @@ pub mod result;
 pub mod snapshot;
 /// Все места рождения sutra_id (AXMONE КТ1)
 pub(crate) mod sutra_ids;
+/// Реестр Сутры — единственное место выдачи sutra_id (AXMONE КТ1, шаг 2). Паспорт: sutra_registry/PASSPORT.md
+pub mod sutra_registry;
 /// Subsystem Gravity — PRIM-TD-03: семантическое притяжение/отталкивание к якорям
 pub mod subsystem_gravity;
 
@@ -65,3 +67,4 @@ pub use over_domain::{FatigueSnapshot, FatigueTracker, FatigueWeights, IdleTrack
 pub use over_domain::{FrameWeaver, FrameWeaverConfig, FrameWeaverStats};
 pub use result::{ProcessingPath, ProcessingResult};
 pub use snapshot::{DomainSnapshot, EngineSnapshot};
+pub use sutra_registry::{RegistryFull, RestoreError, SourceKind, SutraRegistry, SutraRow};
