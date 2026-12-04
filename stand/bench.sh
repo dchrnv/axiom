@@ -5,7 +5,8 @@
 #   ./stand/bench.sh stress_bench    один бенч (имя файла из crates/axiom-bench/benches без .rs)
 #   ./stand/bench.sh engine_bench --warm-up-time 1 --measurement-time 2   быстрее, грубее
 #
-# Лог: stand/reports/bench/<дата-время>-<бенч>.log (в консоль вывод идёт как обычно).
+# Лог: stand/reports/bench/<дата-время>-<бенч>.log (в консоль вывод идёт как обычно)
+# и рядом сводка человеческим языком: тот же путь, .md.
 set -o pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -31,3 +32,4 @@ fi
 
 echo
 echo "Лог: $log"
+python3 stand/bench_summary.py "$log" || echo "(сводку собрать не удалось — нужен python3)"
