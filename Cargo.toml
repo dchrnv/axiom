@@ -4,8 +4,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "tools/axiom-dashboard",
-    "tools/axiom-tray",
     "crates/axiom-core",
     "crates/axiom-persist",
     "crates/axiom-genome",
@@ -23,7 +21,6 @@ members = [
     "crates/axiom-agent",
     "crates/axiom-protocol",
     "crates/axiom-broadcasting",
-    "crates/axiom-node",
     "crates/axiom-experience",
     "crates/axiom-observe",
     "crates/axiom-corpus",
