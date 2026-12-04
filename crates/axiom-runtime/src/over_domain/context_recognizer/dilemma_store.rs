@@ -238,7 +238,7 @@ pub fn crystallize_to_experience_commands(
     debug_assert!(record.resolved, "only resolved dilemmas should be crystallized");
 
     let lineage_hash = dilemma_lineage_hash(record);
-    let proposed_sutra_id = ((lineage_hash >> 32) as u32) | 0x8000_0000;
+    let proposed_sutra_id = crate::sutra_ids::resolved_dilemma_id(lineage_hash);
 
     let mass = (50.0 + record.intensity * 150.0) as u8;
     let temperature = match record.dilemma_type {

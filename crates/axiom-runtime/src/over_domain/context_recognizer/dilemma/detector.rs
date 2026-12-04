@@ -240,7 +240,7 @@ impl DilemmaDetector {
         let position = centroid(pair.0, pair.1, subsystem_refs);
         let lineage_hash = pair_lineage_hash(pair.0, pair.1);
         // 0x4000_0000 префикс отличает Frame дилеммы от разрешённых (0x8000_0000)
-        let proposed_sutra_id = ((lineage_hash >> 32) as u32) | 0x4000_0000;
+        let proposed_sutra_id = crate::sutra_ids::dilemma_signal_a_id(lineage_hash);
         let mass = (80u8).saturating_add((tension * 120.0) as u8);
 
         let payload = InjectFrameAnchorPayload {
@@ -295,7 +295,7 @@ impl DilemmaDetector {
         let position = stress_position(dominant, subsystem_refs);
         let lineage_hash = stress_lineage_hash(dominant, tick, SIGNAL_B_COOLDOWN_TICKS);
         // 0x5000_0000 префикс отличает Signal B Frame от Signal A (0x4000_0000)
-        let proposed_sutra_id = ((lineage_hash >> 32) as u32) | 0x5000_0000;
+        let proposed_sutra_id = crate::sutra_ids::dilemma_signal_b_id(lineage_hash);
         let mass = (70u8).saturating_add((intensity * 100.0) as u8);
 
         let payload = InjectFrameAnchorPayload {
@@ -360,7 +360,7 @@ impl DilemmaDetector {
 
             let position = cc_position(conflict.analytic_octant, conflict.synthetic_octant);
             let lineage_hash = cc_lineage_hash(frame_id, tick, SIGNAL_C_COOLDOWN_TICKS);
-            let proposed_sutra_id = ((lineage_hash >> 32) as u32) | 0x6000_0000;
+            let proposed_sutra_id = crate::sutra_ids::dilemma_signal_c_id(lineage_hash);
             let mass = (60u8).saturating_add((intensity * 100.0) as u8);
 
             let payload = InjectFrameAnchorPayload {

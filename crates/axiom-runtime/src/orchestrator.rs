@@ -101,19 +101,9 @@ fn bridge_to_maya(engine: &mut AxiomEngine, result: &RoutingResult, input_sutra_
     }
 }
 
-/// Стабильный u32-идентификатор из domain_id + позиции токена (FNV-1a).
-///
-/// Включение domain_id гарантирует уникальность по ASHTI-роли даже когда позиции совпадают.
+/// Конец связи роли → номер. Формула переехала в `sutra_ids::role_link_target_id` (AXMONE КТ1).
 fn domain_position_hash(domain_id: u16, pos: [i16; 3]) -> u32 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    h ^= domain_id as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    for &v in &pos {
-        h ^= (v as u16) as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    let id = (h & 0x0FFF_FFFF) as u32;
-    if id == 0 { 1 } else { id }
+    crate::sutra_ids::role_link_target_id(domain_id, pos)
 }
 
 /// Routing с ограниченным набором ролей (S5: TickBudget layer priority).

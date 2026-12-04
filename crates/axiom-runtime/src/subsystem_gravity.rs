@@ -147,15 +147,9 @@ pub fn build_rules_from_anchor_set(
     rules
 }
 
-/// FNV-1a хэш для anchor_sutra_id (диагностика). Зеркалит fnv1a_anchor_id из engine.rs.
+/// Якорь из конфига → sutra_id. Тот же источник, что в engine.rs (AXMONE КТ1).
 fn fnv1a_anchor_id(id: &str) -> u32 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in id.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    let low = (h & 0x7FFF_FFFF) as u32;
-    0x8000_0000 | if low == 0 { 1 } else { low }
+    crate::sutra_ids::anchor_id(id)
 }
 
 /// Целочисленный квадратный корень (i64 вход).

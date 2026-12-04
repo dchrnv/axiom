@@ -552,13 +552,9 @@ impl FrameWeaver {
     }
 
     /// Детерминированный proposed_sutra_id из lineage_hash (нижние 32 бита, не 0).
+    /// Формула переехала в `sutra_ids::frame_anchor_id` (AXMONE КТ1).
     fn proposed_id_from_hash(hash: u64) -> u32 {
-        let low = (hash & 0xFFFF_FFFF) as u32;
-        if low == 0 {
-            1
-        } else {
-            low
-        }
+        crate::sutra_ids::frame_anchor_id(hash)
     }
 
     /// Есть ли Frame с данным lineage_hash в EXPERIENCE?

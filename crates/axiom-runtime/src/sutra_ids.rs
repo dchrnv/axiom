@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2024-2026 Chernov Denys
+//
+// AXMONE КТ1, шаг 1: все места, где рождается sutra_id, собраны в одном файле.
+//
+// Формулы перенесены ДОСЛОВНО из прежних мест (engine.rs, subsystem_gravity.rs,
+// orchestrator.rs, weavers/frame.rs, context_recognizer/dilemma/detector.rs,
+// context_recognizer/dilemma_store.rs). Поведение не изменено.
+//
+// На следующих шагах КТ1 эти функции переключатся на реестр Сутры,
+// и тест-ловушка внизу станет зелёным. См. docs/specs/spec-kt1-identity.md.
+
+/// Якорь из конфига (subsystem anchor). Было: engine.rs `fnv1a_anchor_id`
+/// и копия в subsystem_gravity.rs.
+///
+/// Диапазон: 0x8000_0001..=0xFFFF_FFFF (старший бит установлен).
+pub(crate) fn anchor_id(id: &str) -> u32 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in id.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    let low = (h & 0x7FFF_FFFF) as u32;
+    0x8000_0000 | if low == 0 { 1 } else { low }
+}
+
+/// Кадр, найденный ткачом (FrameWeaver). Было: `FrameWeaver::proposed_id_from_hash`.
+/// Нижние 32 бита lineage_hash, не 0.
+pub(crate) fn frame_anchor_id(hash: u64) -> u32 {
+    let low = (hash & 0xFFFF_FFFF) as u32;
+    if low == 0 {
+        1
+    } else {
+        low
+    }
+}
+
+/// Активная дилемма, сигнал A (ValueConflict). Было: detector.rs, префикс 0x4000_0000.
+pub(crate) fn dilemma_signal_a_id(lineage_hash: u64) -> u32 {
+    ((lineage_hash >> 32) as u32) | 0x4000_0000
+}
+
+/// Активная дилемма, сигнал B (стресс). Было: detector.rs, префикс 0x5000_0000.
+pub(crate) fn dilemma_signal_b_id(lineage_hash: u64) -> u32 {
+    ((lineage_hash >> 32) as u32) | 0x5000_0000
+}
+
+/// Активная дилемма, сигнал C (corpus callosum). Было: detector.rs, префикс 0x6000_0000.
+pub(crate) fn dilemma_signal_c_id(lineage_hash: u64) -> u32 {
+    ((lineage_hash >> 32) as u32) | 0x6000_0000
+}
+
+/// Разрешённая дилемма, кристаллизация в EXPERIENCE. Было: dilemma_store.rs,
+/// префикс 0x8000_0000.
+pub(crate) fn resolved_dilemma_id(lineage_hash: u64) -> u32 {
+    ((lineage_hash >> 32) as u32) | 0x8000_0000
+}
+
+/// След напряжения после разрешения дилеммы (TensionTrace). Было: engine.rs.
+pub(crate) fn tension_trace_id(created_at: u64) -> u32 {
+    (created_at as u32).wrapping_add(0xD000_0001).max(1)
+}
+
+/// Конец связи роли ASHTI в MAYA (orchestrator). Было: orchestrator.rs
+/// `domain_position_hash`. Попадает в Connection.target_id, то есть живёт
+/// в том же пространстве номеров, что и sutra_id.
+pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    h ^= domain_id as u64;
+    h = h.wrapping_mul(0x100000001b3);
+    for &v in &pos {
+        h ^= (v as u16) as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    let id = (h & 0x0FFF_FFFF) as u32;
+    if id == 0 { 1 } else { id }
+}
+
+// Ещё два источника остались на месте, в engine.rs, потому что это счётчик движка,
+// а не формула: sutra_id = event_id (1, 2, 3, ...) для слоевых и доменных якорей
+// и для токенов без предложенного номера; а также номер, присланный снаружи
+// в InjectToken.reserved[0..4]. Ловушка учитывает первый как источник «event».
+
+#[cfg(test)]
+mod kt1_trap {
+    use super::*;
+    use std::collections::HashMap;
+
+    /// Детерминированный «хэш» для синтетических ключей (splitmix64).
+    fn mix(mut x: u64) -> u64 {
+        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        x ^ (x >> 31)
+    }
+
+    /// Все источники номеров, каждый на своих ключах.
+    /// Ключ — то, что источник считает «тем же самым»: тот же ключ обязан давать
+    /// тот же номер, разные ключи — разные номера.
+    fn issue(source: &str, i: u64) -> u32 {
+        // Соль на источник: разные источники хэшируют разные вещи.
+        let salt = source.bytes().fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
+        let h = mix(i ^ mix(salt));
+        match source {
+            "anchor" => anchor_id(&format!("anchor-{i}")),
+            "frame" => frame_anchor_id(h),
+            "dilemma_a" => dilemma_signal_a_id(h),
+            "dilemma_b" => dilemma_signal_b_id(h),
+            "dilemma_c" => dilemma_signal_c_id(h),
+            "resolved" => resolved_dilemma_id(h),
+            "tension" => tension_trace_id(i + 1),
+            "role_link" => role_link_target_id(
+                101 + (i % 8) as u16,
+                [(i % 2000) as i16, ((i / 2000) % 2000) as i16, (i / 4_000_000) as i16],
+            ),
+            "event" => (i + 1) as u32,
+            _ => unreachable!(),
+        }
+    }
+
+    const SOURCES: [&str; 9] = [
+        "anchor", "frame", "dilemma_a", "dilemma_b", "dilemma_c", "resolved", "tension",
+        "role_link", "event",
+    ];
+
+    /// Тот же ключ → тот же номер. Это свойство уже есть и должно сохраниться.
+    #[test]
+    fn same_key_same_id() {
+        for s in SOURCES {
+            for i in 0..1000 {
+                assert_eq!(issue(s, i), issue(s, i), "{s}: номер для ключа {i} не стабилен");
+            }
+        }
+    }
+
+    /// ЛОВУШКА КТ1. Разные (источник, ключ) никогда не получают один номер.
+    ///
+    /// Сейчас КРАСНЫЙ: источники делят одно 32-битное пространство без
+    /// разграничения. Включается (снимается ignore) в конце КТ1, когда номера
+    /// выдаёт реестр Сутры.
+    ///
+    /// Запуск вручную: cargo test -p axiom-runtime kt1_trap -- --ignored
+    #[test]
+    #[ignore = "КТ1: красный, пока номера не выдаёт реестр Сутры"]
+    fn distinct_keys_never_share_id() {
+        const N: u64 = 100_000;
+        let mut owner: HashMap<u32, (&str, u64)> = HashMap::new();
+        let mut clashes: HashMap<(&str, &str), (u64, u32)> = HashMap::new();
+        for s in SOURCES {
+            for i in 0..N {
+                let id = issue(s, i);
+                match owner.get(&id) {
+                    Some(&(s0, i0)) if (s0, i0) != (s, i) => {
+                        clashes.entry((s0, s)).or_insert((0, id)).0 += 1;
+                    }
+                    Some(_) => {}
+                    None => {
+                        owner.insert(id, (s, i));
+                    }
+                }
+            }
+        }
+        if !clashes.is_empty() {
+            let mut report: Vec<String> = clashes
+                .iter()
+                .map(|((a, b), (n, id))| format!("  {a} × {b}: {n} совпадений, напр. {id:#010x}"))
+                .collect();
+            report.sort();
+            panic!(
+                "одинаковые sutra_id у разных сущностей ({N} ключей на источник):\n{}",
+                report.join("\n")
+            );
+        }
+    }
+}

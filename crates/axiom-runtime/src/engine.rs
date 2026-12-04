@@ -1306,7 +1306,7 @@ impl AxiomEngine {
                 use axiom_core::TOKEN_FLAG_DILEMMA;
                 let exp_domain_id = self.ashti.level_id() * 100 + 9;
                 let mut tok = Token::new(
-                    (created_at as u32).wrapping_add(0xD000_0001).max(1),
+                    crate::sutra_ids::tension_trace_id(created_at),
                     exp_domain_id,
                     [0i16; 3],
                     created_at,
@@ -2326,20 +2326,9 @@ fn build_token_from_inject(p: &InjectTokenPayload, domain_id: u16, event_id: u64
     token
 }
 
-/// Детерминированный u32-идентификатор из строкового ID якоря (FNV-1a).
-///
-/// Диапазон: 0x8000_0001..=0xFFFF_FFFF (старший бит установлен).
-/// Гарантированно не пересекается с:
-///   - sequential event_ids (1, 2, 3, ... — малые значения)
-///   - domain_position_hash (0x0000_0001..0x0FFF_FFFF, 28 бит без старшего бита)
+/// Якорь из конфига → sutra_id. Формула переехала в `sutra_ids::anchor_id` (AXMONE КТ1).
 fn fnv1a_anchor_id(id: &str) -> u32 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in id.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    let low = (h & 0x7FFF_FFFF) as u32;
-    0x8000_0000 | if low == 0 { 1 } else { low }
+    crate::sutra_ids::anchor_id(id)
 }
 
 /// Построить SleepTrigger из SleepTriggerKind и текущего состояния DreamScheduler.

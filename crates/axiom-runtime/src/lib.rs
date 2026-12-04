@@ -33,6 +33,8 @@ pub mod over_domain;
 pub mod result;
 /// Snapshot — сохранение и восстановление состояния
 pub mod snapshot;
+/// Все места рождения sutra_id (AXMONE КТ1)
+pub(crate) mod sutra_ids;
 /// Subsystem Gravity — PRIM-TD-03: семантическое притяжение/отталкивание к якорям
 pub mod subsystem_gravity;
 
