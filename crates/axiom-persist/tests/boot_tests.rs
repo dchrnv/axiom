@@ -152,14 +152,3 @@ fn test_boot_resave_after_load() {
         "tick_count after resave/reload"
     );
 }
-
-// ─── Тест 5: data_dir по умолчанию "axiom-data" ───────────────────────────────
-
-#[test]
-fn test_default_data_dir_name() {
-    // Проверяем что дефолтное значение правильное — это контракт между
-    // CliConfig::default() и bin/axiom-cli.rs
-    use axiom_agent::channels::cli::CliConfig;
-    let cfg = CliConfig::default();
-    assert_eq!(cfg.data_dir, "axiom-data");
-}

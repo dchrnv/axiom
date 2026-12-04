@@ -18,12 +18,7 @@ members = [
     "crates/axiom-ucl",
     "crates/axiom-runtime",
     "crates/axiom-bench",
-    "crates/axiom-agent",
-    "crates/axiom-protocol",
-    "crates/axiom-broadcasting",
     "crates/axiom-experience",
-    "crates/axiom-observe",
-    "crates/axiom-corpus",
     "crates/axiom-neural",
     "crates/axiom-seed",
 ]

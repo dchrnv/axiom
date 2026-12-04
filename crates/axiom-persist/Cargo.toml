@@ -17,5 +17,4 @@ schemars      = { workspace = true }
 
 [dev-dependencies]
 axiom-ucl   = { path = "../axiom-ucl" }
-axiom-agent = { path = "../axiom-agent" }
 bincode     = { workspace = true }

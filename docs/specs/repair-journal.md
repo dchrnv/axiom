@@ -72,3 +72,6 @@
 - 2a8c423 — README/STATUS: число тестов → 1784.
 - Удалён runtime/ в корне — старый крейт axiom_core (COM + UPO v2.1), вне workspace, не собирался.
 - Отложено (косметика): 36 предупреждений компилятора.
+- 5b646b7 — удалён весь UI: tools/ (dashboard, tray, web), axiom-node, showcase, run.sh, UI-рецепты justfile. 1784 теста зелёные.
+- Удалён агентский слой: axiom-agent (вместе с ручными таблицами «понимания»), axiom-broadcasting, axiom-protocol, axiom-corpus, axiom-observe (измерял ручную таблицу; новый градусник — на шве с axmg), axiom-cli.yaml; из axiom-persist убран тест, проверявший CLI агента. В workspace 17 крейтов, 1545 тестов зелёные, 3 пропущено.
+- Осталось от агентского мира (не трогал): seeds/, config/obs/, obs_out/, corpora/; комментарии про axiom-agent/observe в engine.rs, context_recognizer/mod.rs, persist/auto.rs; README/QUICKSTART описывают веб и агента.
