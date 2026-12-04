@@ -69,7 +69,6 @@ target/
 Cargo.lock
 
 # Documentation
-docs/
 
 # Internal development files
 reference-map.md
