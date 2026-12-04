@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/repair-tape.svg" width="100%" alt="ATTENTION · ИДЁТ РЕМОНТ · СЕЗОН 2"></p>
+
 # Axiom
 
 > Детерминированный движок когнитивной архитектуры на Rust.
