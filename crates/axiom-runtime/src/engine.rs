@@ -1832,7 +1832,7 @@ impl AxiomEngine {
     /// Заменяет текущий ContextRecognizer новым — stores (depth, profile) сбрасываются.
     /// Вызывать один раз при старте, после load_anchors и до первого тика.
     /// Snapshot current subsystem energies directly from MAYA tokens.
-    /// Used by axiom-observe for per-text delta detection (before/after injection).
+    /// Per-text delta detection (before/after injection).
     pub fn snapshot_subsystem_energies(&self) -> HashMap<SubsystemId, f32> {
         let maya_domain_id = self.ashti.level_id() * 100 + 10;
         let maya_tokens = self.ashti

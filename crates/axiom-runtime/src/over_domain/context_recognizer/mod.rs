@@ -347,7 +347,7 @@ impl ContextRecognizer {
     }
 
     /// Вычислить энергии подсистем прямо сейчас из переданных MAYA-токенов.
-    /// Используется для per-text delta-метрики в axiom-observe: до/после инъекции.
+    /// Используется для per-text delta-метрики: до/после инъекции.
     pub fn compute_raw_energies(&self, maya_tokens: &[Token]) -> HashMap<SubsystemId, f32> {
         energy::compute_energies(maya_tokens, &self.subsystem_refs)
             .into_iter()

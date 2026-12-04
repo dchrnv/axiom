@@ -20,9 +20,7 @@ Axiom/
 │   ├── axiom-ucl/         # UCL V2.0 — бинарный протокол команд (64B)
 │   ├── axiom-upo/         # UPO v2.3 — динамические следы опыта
 │   ├── axiom-arbiter/     # Arbiter, Experience, Reflector, SkillSet, AshtiCore
-│   ├── axiom-domain/      # Domain, DomainState, FractalChain
 │   ├── axiom-runtime/     # AxiomEngine, Guardian, Over-Domain Layer, Gateway
-│   │   └── src/over_domain/
 │   │       ├── traits.rs          # OverDomainComponent, Weaver
 │   │       └── weavers/
 │   │           └── frame.rs       # FrameWeaver V1.3
@@ -36,18 +34,7 @@ Axiom/
 │   │   ├── layout/collision.rs # CollisionChecker
 │   │   └── compiler.rs         # SeedCompiler → seeds/crystal_c0.yaml
 
-│   ├── axiom-agent/       # CLI, tick_loop, External Adapters, Perceptors, FileIngester
-│   │   └── src/ingester/       # FileIngester (.md/.axiom.yaml → UCL), C1 seeds
-│   ├── axiom-corpus/      # Детерминированный генератор текстов для тестирования движка
-│   ├── axiom-observe/     # ObsRunner, OBS-01: автоматизация прогонов, MetricsCollector, report.md
-│   ├── axiom-bench/       # Criterion бенчмарки
-│   └── axiom-node/        # HTTP-сервер: WS JSON bridge, advisory REST, /api/status, ServeDir
-├── tools/
-│   ├── axiom-dashboard/   # egui/eframe GUI (legacy)
-│   ├── axiom-tray/        # Системный трей (ksni): poll /api/status, Start/Stop axiom-node
-│   ├── axiom-web/         # Workstation V2: React 18 SPA (Vite + Zustand)
-│   │   ├── src/           # App, components, store, ws/
-│   │   └── vite.config.ts # proxy /api → axiom-node (dev), outDir=dist
+│   └── axiom-bench/       # Criterion бенчмарки
 ├── config/
 │   ├── genome.yaml        # Конституция системы (должна совпадать с Genome::default_ashti_core())
 │   ├── axiom.yaml         # Основная конфигурация
@@ -55,14 +42,7 @@ Axiom/
 │   ├── charsets/          # ru_en_base.yaml (107 графем для Crystal C0)
 │   └── presets/           # Пресеты DomainConfig
 ├── seeds/
-│   ├── crystal_c0.yaml         # 107 C0 графемных якорей, origin=[26500,26500,26500]
-│   ├── all_subsystems_c1.yaml  # Объединённый C1 seed всех подсистем (30 якорей)
-│   ├── writing_c1.yaml         # C1 seed: writing (3 якоря)
-│   ├── mathematics_c1.yaml     # C1 seed: mathematics (7 якорей)
-│   ├── logic_c1.yaml           # C1 seed: logic (7 якорей)
-│   ├── time_c1.yaml            # C1 seed: time (7 якорей)
-│   ├── values_c1.yaml          # C1 seed: values (7 якорей)
-│   └── morality_c1.yaml        # C1 seed: morality (8 якорей)
+│   └── crystal_c0.yaml         # 107 C0 графемных якорей, origin=[26500,26500,26500]
 ├── corpora/                # Реальные тексты для OBS прогонов
 │   ├── writing/            # 3 .txt: chekhov_style, essay_rhetoric, narrative_structure
 │   ├── mathematics/        # 3 .txt: analysis, algebra, combinatorics
@@ -73,22 +53,13 @@ Axiom/
 │   └── texts/              # Органические тексты (Бхагавад_гита.md, Стихи_2025.md)
 │   crystal_region.yaml     # Конфиг региона кристалла (в config/)
 ├── docs/
-│   ├── spec/              # Спецификации (канон)
-│   │   └── Weaver/        # Over-Domain Layer, FrameWeaver
-│   ├── guides/            # Руководства для разработчиков
-│   ├── arch/              # Архитектурные решения
-│   └── bench/             # Результаты бенчмарков
+│   ├── archive/           # Старая документация — эталон, не правится
+│   └── specs/             # Новые спецификации и журнал ремонта
 ├── INVARIANTS.md          # Справочник инвариантов: все размеры, типы, константы — НЕЛЬЗЯ НАРУШАТЬ
 ├── STATUS.md              # Текущее состояние: тесты, архитектура
 ├── ROADMAP.md             # Активные задачи (удалять завершённое)
 ├── DEFERRED.md            # Технический долг и отложенные задачи
 ├── DEVELOPMENT_GUIDE.md   # Этот файл
-├── showcase/
-│   ├── SHOWCASE.md        # Сводный отчёт: OBS-прогон + бенчмарки (актуальный срез)
-│   ├── obs_out/           # OBS-результаты из Lab (report.md)
-│   └── bench_out/         # Сырые логи Criterion
-└── docs/
-    └── BLUEPRINT.md       # Плотный технический контекст для AI-ассистента
 ```
 
 ---
@@ -143,23 +114,9 @@ Axiom/
 ## Быстрый старт (разработка)
 
 ```bash
-# Сборка и тесты
-cargo test --workspace          # 1793 тестов · 0 failed (2026-06-19)
+cargo test --workspace   # 1545 тестов · 0 failed (2026-12-04)
 cargo build --release
-
-# Запуск одной командой
-just run        # production: axiom-node раздаёт dist/ на :8080
-just dev        # dev: axiom-node :8080 + npm run dev :5173 (hot reload)
-just run-build  # принудительная пересборка + запуск
-
-# Вручную — axiom-node (бэкенд)
-cargo run -p axiom-node --release
-# → http://127.0.0.1:8080
-
-# Вручную — Workstation V2 (dev)
-cd tools/axiom-web && npm install && npm run dev
-# → http://localhost:5173  (proxy /api → :8080)
-
+just check               # тесты + clippy
 ```
 
 Полный гайд: [QUICKSTART.md](../QUICKSTART.md)

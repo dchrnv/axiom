@@ -4,7 +4,7 @@
 // AutoSaver — автосохранение по интервалу тиков.
 //
 // Принцип: axiom-runtime не знает про persist. AutoSaver живёт на стороне
-// axiom-agent и вызывается из tick loop после каждого TickForward.
+// вызывающего кода и вызывается после каждого TickForward.
 //
 // data_dir не хранится в AutoSaver — передаётся при каждом вызове tick/force_save.
 // Единственный источник правды для пути — CliConfig.data_dir в вызывающем коде.

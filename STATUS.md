@@ -3,7 +3,7 @@
 **Обновлено:** 2026-06-21  
 **Состояние: ПРОЕКТ СЛОМАН. РЕМОНТ.**
 
-**Проверка 2026-12-04:** `cargo test --workspace` без axiom-dashboard/axiom-tray — 1784 passed · 0 failed · 8 ignored.
+**Проверка 2026-12-04:** `cargo test --workspace` — 1784 passed · 0 failed · 8 ignored. После удаления UI и агентского слоя — 1545 passed · 0 failed · 3 ignored, 17 крейтов.
 
 Причины:
 - Архитектура агента реализована как классификатор текста

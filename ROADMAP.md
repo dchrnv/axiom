@@ -12,12 +12,11 @@ axiom-core → axiom-arbiter → axiom-domain → axiom-runtime
                                                     ↑
 axiom-config → axiom-genome → axiom-frontier    axiom-persist
 axiom-space → axiom-shell → axiom-heartbeat         ↑
-axiom-ucl → axiom-upo                          axiom-agent (axiom-cli)
-axiom-corpus  axiom-neural  axiom-seed              ↑
-                                               axiom-broadcasting
+axiom-ucl → axiom-upo
+axiom-neural  axiom-seed
 ```
 
-**1816 тестов (all features), TEST-TD-01 (DEFERRED).**
+**1545 тестов (2026-12-04, после удаления UI и агентского слоя).**
 
 ---
 
