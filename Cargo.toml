@@ -21,6 +21,7 @@ members = [
     "crates/axiom-experience",
     "crates/axiom-neural",
     "crates/axiom-seed",
+    "stand",
 ]
 
 [workspace.package]

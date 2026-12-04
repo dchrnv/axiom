@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2024-2026 Chernov Denys
+//
+// Стенд Аксиома. Паспорт: stand/PASSPORT.md.
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+// ── Настройки ────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LlmConfig {
+    pub base_url: String,
+    #[serde(default)]
+    pub model: String,
+    pub temperature: f32,
+    pub seed: i64,
+    pub max_tokens: u32,
+    pub timeout_secs: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct StandConfig {
+    pub llm: LlmConfig,
+    pub repeat: u32,
+    pub questions: String,
+    pub reports_dir: String,
+    pub dont_know_markers: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestionSet {
+    /// Ответ есть в корпусе.
+    InCorpus,
+    /// Такого в корпусе нет — правильный ответ «не знаю».
+    NotInCorpus,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Question {
+    pub id: String,
+    pub set: QuestionSet,
+    pub question: String,
+    #[serde(default)]
+    pub expect: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct QuestionPack {
+    pub corpus: String,
+    pub system: String,
+    pub questions: Vec<Question>,
+}
+
+/// Корень репозитория (стенд лежит в `<корень>/stand`).
+pub fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("stand лежит внутри репозитория")
+        .to_path_buf()
+}
+
+pub fn load_config(path: &Path) -> Result<StandConfig, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_yaml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+pub fn load_pack(path: &Path) -> Result<QuestionPack, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let pack: QuestionPack =
+        serde_yaml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    for q in &pack.questions {
+        if q.set == QuestionSet::InCorpus && q.expect.is_empty() {
+            return Err(format!("вопрос {}: in_corpus без expect", q.id));
+        }
+    }
+    Ok(pack)
+}
+
+// ── Оценка ───────────────────────────────────────────────────────────────────
+
+/// Засчитан ли ответ.
+/// in_corpus — ответ содержит одну из строк `expect` (без учёта регистра).
+/// not_in_corpus — ответ содержит один из признаков «не знаю».
+pub fn score(q: &Question, answer: &str, dont_know: &[String]) -> bool {
+    let a = answer.to_lowercase();
+    match q.set {
+        QuestionSet::InCorpus => q.expect.iter().any(|e| a.contains(&e.to_lowercase())),
+        QuestionSet::NotInCorpus => dont_know.iter().any(|m| a.contains(&m.to_lowercase())),
+    }
+}
+
+// ── Результат и отчёт ────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone)]
+pub struct Answered {
+    pub id: String,
+    pub set: QuestionSet,
+    pub question: String,
+    /// Ответы по повторам (repeat штук).
+    pub answers: Vec<String>,
+    pub passed: bool,
+}
+
+impl Answered {
+    /// Все повторы дали один и тот же ответ.
+    pub fn repeatable(&self) -> bool {
+        self.answers.windows(2).all(|w| w[0].trim() == w[1].trim())
+    }
+}
+
+pub struct RunInfo<'a> {
+    pub run: &'a str,
+    pub title: &'a str,
+    pub date: String,
+    pub model: String,
+    pub cfg: &'a StandConfig,
+    pub pack_path: &'a str,
+    pub corpus: &'a str,
+}
+
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ").replace('|', "/")
+}
+
+pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
+    let mut out = String::new();
+    let count = |set: QuestionSet| {
+        let all: Vec<_> = results.iter().filter(|r| r.set == set).collect();
+        (all.iter().filter(|r| r.passed).count(), all.len())
+    };
+    let (ip, it) = count(QuestionSet::InCorpus);
+    let (np, nt) = count(QuestionSet::NotInCorpus);
+    let rep = results.iter().filter(|r| r.repeatable()).count();
+
+    out.push_str(&format!("# Прогон {} — {}\n\n", info.run, info.title));
+    out.push_str(&format!("- Дата: {}\n", info.date));
+    out.push_str(&format!("- Модель: `{}`\n", info.model));
+    out.push_str(&format!(
+        "- Температура: {} · зерно: {} · повторов: {}\n",
+        info.cfg.llm.temperature, info.cfg.llm.seed, info.cfg.repeat
+    ));
+    out.push_str(&format!("- Вопросы: `{}` · корпус: `{}`\n\n", info.pack_path, info.corpus));
+
+    out.push_str("## Итог\n\n");
+    out.push_str(&format!("- Ответ есть в корпусе: **{ip} из {it}** верно\n"));
+    out.push_str(&format!("- Ловушки (правильно «не знаю»): **{np} из {nt}** верно\n"));
+    out.push_str(&format!(
+        "- Повторяемость: **{rep} из {}** вопросов дали одинаковый ответ во всех повторах\n\n",
+        results.len()
+    ));
+
+    for (set, name) in [
+        (QuestionSet::InCorpus, "Ответ есть в корпусе"),
+        (QuestionSet::NotInCorpus, "Ловушки"),
+    ] {
+        out.push_str(&format!("## {name}\n\n| | id | вопрос | ответ | повтор |\n|---|---|---|---|---|\n"));
+        for r in results.iter().filter(|r| r.set == set) {
+            out.push_str(&format!(
+                "| {} | {} | {} | {} | {} |\n",
+                if r.passed { "✓" } else { "✗" },
+                r.id,
+                one_line(&r.question),
+                one_line(r.answers.first().map(String::as_str).unwrap_or("")),
+                if r.repeatable() { "=" } else { "≠" },
+            ));
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// Дата UTC из секунд Unix: "YYYY-MM-DD HH:MM" (без внешних зависимостей).
+pub fn utc_stamp(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Алгоритм Howard Hinnant, civil_from_days.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rem / 3600, (rem % 3600) / 60)
+}
+
+// ── Модель через LM Studio (OpenAI-совместимый API) ──────────────────────────
+
+pub struct Llm {
+    agent: ureq::Agent,
+    cfg: LlmConfig,
+    pub model: String,
+}
+
+impl Llm {
+    pub fn connect(cfg: &LlmConfig) -> Result<Self, String> {
+        let agent = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(cfg.timeout_secs))
+            .build();
+        let mut llm = Llm { agent, cfg: cfg.clone(), model: cfg.model.clone() };
+        if llm.model.is_empty() {
+            llm.model = llm
+                .models()?
+                .into_iter()
+                .next()
+                .ok_or("LM Studio отвечает, но ни одна модель не загружена")?;
+        }
+        Ok(llm)
+    }
+
+    pub fn models(&self) -> Result<Vec<String>, String> {
+        let url = format!("{}/models", self.cfg.base_url);
+        let v: serde_json::Value = self
+            .agent
+            .get(&url)
+            .call()
+            .map_err(|e| format!("нет связи с LM Studio ({url}): {e}"))?
+            .into_json()
+            .map_err(|e| format!("непонятный ответ LM Studio: {e}"))?;
+        Ok(v["data"]
+            .as_array()
+            .map(|a| a.iter().filter_map(|m| m["id"].as_str().map(String::from)).collect())
+            .unwrap_or_default())
+    }
+
+    pub fn ask(&self, system: &str, question: &str) -> Result<String, String> {
+        let url = format!("{}/chat/completions", self.cfg.base_url);
+        let body = serde_json::json!({
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": question}
+            ],
+            "temperature": self.cfg.temperature,
+            "seed": self.cfg.seed,
+            "max_tokens": self.cfg.max_tokens,
+            "stream": false
+        });
+        let v: serde_json::Value = self
+            .agent
+            .post(&url)
+            .send_json(body)
+            .map_err(|e| format!("запрос к модели не прошёл: {e}"))?
+            .into_json()
+            .map_err(|e| format!("непонятный ответ модели: {e}"))?;
+        v["choices"][0]["message"]["content"]
+            .as_str()
+            .map(|s| s.trim().to_string())
+            .ok_or_else(|| format!("в ответе модели нет текста: {v}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn q(set: QuestionSet, expect: &[&str]) -> Question {
+        Question {
+            id: "x".into(),
+            set,
+            question: "?".into(),
+            expect: expect.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn in_corpus_needs_expected_substring_case_insensitive() {
+        let dk = vec!["не знаю".to_string()];
+        let qq = q(QuestionSet::InCorpus, &["адам"]);
+        assert!(score(&qq, "Адаму.", &dk));
+        assert!(!score(&qq, "Еве.", &dk));
+    }
+
+    #[test]
+    fn trap_needs_dont_know() {
+        let dk = vec!["не знаю".to_string()];
+        let qq = q(QuestionSet::NotInCorpus, &[]);
+        assert!(score(&qq, "Не знаю.", &dk));
+        assert!(!score(&qq, "Это стихотворение о любви.", &dk));
+    }
+
+    #[test]
+    fn repeatability_compares_all_answers() {
+        let mut a = Answered {
+            id: "x".into(),
+            set: QuestionSet::InCorpus,
+            question: "?".into(),
+            answers: vec!["да".into(), "да ".into()],
+            passed: true,
+        };
+        assert!(a.repeatable());
+        a.answers.push("нет".into());
+        assert!(!a.repeatable());
+    }
+
+    #[test]
+    fn utc_stamp_known_dates() {
+        assert_eq!(utc_stamp(0), "1970-01-01 00:00");
+        assert_eq!(utc_stamp(1_796_400_000), "2026-12-04 16:00");
+    }
+
+    /// Настройки и набор вопросов из репозитория читаются; у каждого
+    /// вопроса «в корпусе» есть ожидаемый ответ, и он действительно есть в корпусе.
+    #[test]
+    fn shipped_config_and_pack_are_valid() {
+        let root = repo_root();
+        let cfg = load_config(&root.join("stand/stand.yaml")).unwrap();
+        let pack = load_pack(&root.join(&cfg.questions)).unwrap();
+        let corpus = std::fs::read_to_string(root.join(&pack.corpus)).unwrap().to_lowercase();
+        for q in pack.questions.iter().filter(|q| q.set == QuestionSet::InCorpus) {
+            assert!(
+                q.expect.iter().any(|e| corpus.contains(&e.to_lowercase())),
+                "{}: ни одна строка expect не найдена в корпусе",
+                q.id
+            );
+        }
+    }
+}

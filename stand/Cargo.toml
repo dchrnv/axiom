@@ -1,0 +1,17 @@
+[package]
+name = "axiom-stand"
+description = "Стенд Аксиома: прогоны на корпусах (A–E), отчёты человеческим текстом. Ядро о стенде не знает."
+version = "0.1.0"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "axiom-stand"
+path = "src/main.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+ureq = { version = "2", features = ["json"] }
