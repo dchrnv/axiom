@@ -4,7 +4,7 @@
 > Альтернатива нейросетевому подходу: понимание как эволюция состояния, а не статистический вывод.
 
 [![Rust](https://img.shields.io/badge/rust-1.75+-orange.svg)](https://www.rust-lang.org/)
-[![Tests](https://img.shields.io/badge/tests-1816%20passing-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-1784%20passing-brightgreen.svg)]()
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 [![Weights License: CC BY-NC-SA 4.0](https://img.shields.io/badge/Weights_License-CC_BY--NC--SA_4.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![License: Commercial](https://img.shields.io/badge/License-Commercial_Available-purple.svg)
@@ -28,7 +28,7 @@ Axiom — исследовательский движок, который обр
 
 | Показатель                                                   | Значение                                                                      |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Тесты                                                             | 1 816, проходят полностью                                            |
+| Тесты                                                             | 1 784 (без tools/), проходят полностью                                            |
 | Точность семантической классификации | 100% на эталонном корпусе (19 текстов, 8 категорий) |
 | Производительность (основной цикл)       | 21 µs на итерацию, 50 активных объектов                    |
 | Пропускная способность                            | ~45 000 итераций/сек на ноутбуке 2019 года                   |
