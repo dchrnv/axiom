@@ -87,3 +87,8 @@ tools/axiom-web/dist/
 
 # Grafana / Prometheus data volumes (docker)
 tools/grafana/data/
+
+# Результаты прогонов (на диске остаются только последние)
+obs_out/
+showcase/obs_out/
+showcase/bench_out/
