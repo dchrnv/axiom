@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// Текущая версия формата хранилища.
-pub const FORMAT_VERSION: &str = "axiom-memory-v1";
+/// v2 (AXMONE КТ1): в состоянии движка появились строки реестра Сутры; номера токенов
+/// выдаёт реестр. Файлы v1 не загружаются — их номера выданы по старым формулам.
+pub const FORMAT_VERSION: &str = "axiom-memory-v2";
 
 /// Статистика содержимого хранилища.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -34,7 +36,7 @@ pub struct ManifestContents {
 /// Если manifest отсутствует или повреждён → загрузка невозможна → чистый старт.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemoryManifest {
-    /// Версия формата ("axiom-memory-v1")
+    /// Версия формата ("axiom-memory-v2")
     pub version: String,
     /// Дата создания хранилища (ISO 8601, human-readable)
     pub created_at: String,

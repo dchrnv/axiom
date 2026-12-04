@@ -117,4 +117,8 @@ pub struct StoredEngineState {
     /// None в старых файлах → холодный старт истории активности.
     #[serde(default)]
     pub activity_trace: Option<Vec<u8>>,
+    /// AXMONE КТ1: строки реестра Сутры (формат v2). Без них номера после загрузки
+    /// выдавались бы заново и сталкивались бы с восстановленными токенами.
+    #[serde(default)]
+    pub sutra_rows: Vec<axiom_runtime::SutraRow>,
 }

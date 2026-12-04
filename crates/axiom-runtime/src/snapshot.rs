@@ -4,6 +4,7 @@
 // Snapshot — сохранение и восстановление состояния Engine
 
 use axiom_config::DomainConfig;
+use crate::sutra_registry::SutraRow;
 use axiom_core::{Connection, Token};
 use std::collections::HashMap;
 
@@ -34,6 +35,9 @@ pub struct EngineSnapshot {
     pub tick_count: u64,
     /// Event_id на момент создания snapshot
     pub created_at: u64,
+    /// Строки реестра Сутры по порядку номеров (AXMONE КТ1). Без них восстановленный
+    /// движок начал бы выдавать номера заново и столкнулся бы с собственными токенами.
+    pub sutra_rows: Vec<SutraRow>,
 }
 
 impl EngineSnapshot {
@@ -44,6 +48,7 @@ impl EngineSnapshot {
             com_next_id: 1,
             tick_count: 0,
             created_at: 0,
+            sutra_rows: Vec::new(),
         }
     }
 

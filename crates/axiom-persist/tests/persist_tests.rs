@@ -287,3 +287,25 @@ fn test_trace_threshold_filtering() {
     // Сохранилось не больше чем всего traces
     assert!(manifest.contents.traces <= all_traces as u32);
 }
+
+// ─── AXMONE КТ1: реестр Сутры переживает save → load ─────────────────────────
+
+#[test]
+fn test_sutra_registry_survives_save_and_load() {
+    let dir = temp_dir("sutra-registry");
+    let mut engine = AxiomEngine::new();
+    for _ in 0..3 {
+        assert!(engine.process_command(&inject_cmd()).is_success());
+    }
+    let rows: Vec<_> = engine.sutra_registry().rows().collect();
+    assert_eq!(rows.len(), 3);
+
+    save(&engine, &dir, &WriteOptions::default()).expect("save failed");
+    let mut loaded = load(&dir).expect("load failed").engine;
+    assert_eq!(loaded.sutra_registry().rows().collect::<Vec<_>>(), rows);
+
+    // новый токен после загрузки — новый номер, занятые не переиспользуются
+    assert!(loaded.process_command(&inject_cmd()).is_success());
+    assert_eq!(loaded.sutra_registry().len(), 4);
+    let _ = std::fs::remove_dir_all(&dir);
+}

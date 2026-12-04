@@ -49,7 +49,11 @@ pub fn load(dir: &Path) -> Result<LoadResult, PersistError> {
         bincode::serde::decode_from_slice(&bytes, bincode::config::standard())
             .map_err(|e| PersistError::Decode(e.to_string()))?;
 
-    // 3. Восстановить токены/связи через EngineSnapshot
+    // 3. Восстановить токены/связи через EngineSnapshot.
+    // Строки реестра Сутры проверяются до восстановления: испорченный файл — ошибка
+    // загрузки, а не молча неверные номера.
+    axiom_runtime::SutraRegistry::from_rows(state.sutra_rows.iter().copied())
+        .map_err(|e| PersistError::Decode(format!("реестр Сутры: {e}")))?;
     let snapshot = state_to_snapshot(&state);
     let mut engine = AxiomEngine::restore_from(&snapshot);
 
@@ -130,6 +134,7 @@ fn state_to_snapshot(state: &StoredEngineState) -> axiom_runtime::EngineSnapshot
         com_next_id: state.com_next_id,
         tick_count: state.tick_count,
         created_at: 0,
+        sutra_rows: state.sutra_rows.clone(),
     }
 }
 

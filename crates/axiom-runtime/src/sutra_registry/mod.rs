@@ -21,17 +21,32 @@ pub enum SourceKind {
     MayaUp,
     /// Майя уровня сверху: приказ, задача.
     MayaDown,
-    /// Якорь из конфига (открытый вопрос: вид или отдельная таблица — спека КТ1, §7.1).
+    /// Якорь из конфига (решено: вид в Сутре, не отдельная таблица — спека КТ1, §6.3).
     Anchor,
+    /// Кадр, рождённый внутри уровня: кадр ткача, разрешённая дилемма (гипотеза — спека КТ1, §6.4).
+    Frame,
+    /// Активная дилемма (сигналы A / B / C).
+    Dilemma,
+    /// След напряжения разрешённой дилеммы.
+    Tension,
+    /// Конец связи роли: точка «домен + позиция» (решения пока нет — принято как есть).
+    RolePoint,
+    /// Токен снаружи без своего номера — временно, до порта Аксиома.
+    External,
 }
 
 impl SourceKind {
     /// Все виды — для тестов и отчётов.
-    pub const ALL: [SourceKind; 4] = [
+    pub const ALL: [SourceKind; 9] = [
         SourceKind::Axmg,
         SourceKind::MayaUp,
         SourceKind::MayaDown,
         SourceKind::Anchor,
+        SourceKind::Frame,
+        SourceKind::Dilemma,
+        SourceKind::Tension,
+        SourceKind::RolePoint,
+        SourceKind::External,
     ];
 }
 

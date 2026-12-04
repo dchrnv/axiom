@@ -10,10 +10,33 @@
 // На следующих шагах КТ1 эти функции переключатся на реестр Сутры,
 // и тест-ловушка внизу станет зелёным. См. docs/specs/spec-kt1-identity.md.
 
+/// FNV-1a, 64 бита — ключ источника для реестра Сутры (КТ1, шаг 3).
+/// На шаге 4 остальные копии FNV в коде заменятся этой.
+pub(crate) fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+/// Ключ якоря из конфига для реестра Сутры: хеш устойчивого имени `<scope>:<name>`.
+/// scope — `layer:<n>` / `domain:<n>` / `subsystem`; name — `id` якоря, а если он пуст — `word`.
+/// Номер больше не зависит от порядка загрузки (раньше слоевые и доменные якоря
+/// получали номер события).
+pub(crate) fn anchor_key(scope: &str, anchor: &axiom_config::Anchor) -> u64 {
+    let name = if anchor.id.is_empty() { &anchor.word } else { &anchor.id };
+    fnv1a64(format!("{scope}:{name}").as_bytes())
+}
+
+/// [КТ1 шаг 3: больше не вызывается движком — номер якоря выдаёт реестр; формула
+/// оставлена для ловушки до шага 5.]
 /// Якорь из конфига (subsystem anchor). Было: engine.rs `fnv1a_anchor_id`
 /// и копия в subsystem_gravity.rs.
 ///
 /// Диапазон: 0x8000_0001..=0xFFFF_FFFF (старший бит установлен).
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn anchor_id(id: &str) -> u32 {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in id.bytes() {
@@ -57,6 +80,7 @@ pub(crate) fn resolved_dilemma_id(lineage_hash: u64) -> u32 {
 }
 
 /// След напряжения после разрешения дилеммы (TensionTrace). Было: engine.rs.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn tension_trace_id(created_at: u64) -> u32 {
     (created_at as u32).wrapping_add(0xD000_0001).max(1)
 }
@@ -76,10 +100,11 @@ pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
     if id == 0 { 1 } else { id }
 }
 
-// Ещё два источника остались на месте, в engine.rs, потому что это счётчик движка,
-// а не формула: sutra_id = event_id (1, 2, 3, ...) для слоевых и доменных якорей
-// и для токенов без предложенного номера; а также номер, присланный снаружи
-// в InjectToken.reserved[0..4]. Ловушка учитывает первый как источник «event».
+// Ещё два источника были в engine.rs: счётчик движка sutra_id = event_id для слоевых
+// и доменных якорей и для токенов без предложенного номера, и номер, присланный
+// снаружи в InjectToken.reserved[0..4]. КТ1 шаг 3: якоря и внешние токены получают
+// номер у реестра (виды Anchor / External), чтение reserved[0..4] закрыто.
+// Ловушка пока проверяет старые формулы и счётчик («event»); переписывается на шаге 5.
 
 #[cfg(test)]
 mod kt1_trap {

@@ -13,6 +13,7 @@
 //
 // Якоря STATE_LOCKED → позиции фиксированы навечно → кэшируются в правилах при boot.
 
+use crate::sutra_registry::{SourceKind, SutraRegistry};
 use axiom_config::AnchorSet;
 use axiom_domain::DomainState;
 
@@ -100,9 +101,13 @@ pub fn apply_subsystem_gravity(state: &mut DomainState, rules: &[SubsystemGravit
 ///
 /// Ищет val_beneficial/val_harmful (Values) и abstraction_theory/constructor (Abstractions).
 /// Возвращает пустой Vec при отсутствии якорей (graceful degradation).
+///
+/// Номер якоря берётся у реестра Сутры по тому же ключу, что у токена якоря в движке
+/// (AXMONE КТ1), поэтому правило указывает на тот же токен.
 pub fn build_rules_from_anchor_set(
     anchor_set: &AnchorSet,
     maya_domain_id: u16,
+    registry: &mut SutraRegistry,
 ) -> Vec<SubsystemGravityRule> {
     let mut rules = Vec::new();
 
@@ -120,7 +125,7 @@ pub fn build_rules_from_anchor_set(
             for &(id, direction, strength, radius) in value_rules {
                 if anchor.id == id {
                     rules.push(SubsystemGravityRule {
-                        anchor_sutra_id: fnv1a_anchor_id(&anchor.id),
+                        anchor_sutra_id: anchor_sutra_id(registry, anchor),
                         anchor_position: anchor.position,
                         direction,
                         strength_factor: strength,
@@ -132,7 +137,7 @@ pub fn build_rules_from_anchor_set(
             for &(id, direction, strength, radius) in abstraction_rules {
                 if anchor.id == id {
                     rules.push(SubsystemGravityRule {
-                        anchor_sutra_id: fnv1a_anchor_id(&anchor.id),
+                        anchor_sutra_id: anchor_sutra_id(registry, anchor),
                         anchor_position: anchor.position,
                         direction,
                         strength_factor: strength,
@@ -147,9 +152,11 @@ pub fn build_rules_from_anchor_set(
     rules
 }
 
-/// Якорь из конфига → sutra_id. Тот же источник, что в engine.rs (AXMONE КТ1).
-fn fnv1a_anchor_id(id: &str) -> u32 {
-    crate::sutra_ids::anchor_id(id)
+/// Якорь подсистемы → sutra_id из реестра. Тот же ключ, что в engine.rs (AXMONE КТ1).
+fn anchor_sutra_id(registry: &mut SutraRegistry, anchor: &axiom_config::Anchor) -> u32 {
+    registry
+        .register(SourceKind::Anchor, crate::sutra_ids::anchor_key("subsystem", anchor))
+        .expect("реестр Сутры заполнен: номера кончились")
 }
 
 /// Целочисленный квадратный корень (i64 вход).
@@ -273,7 +280,7 @@ mod tests {
     #[test]
     fn test_rules_from_empty_anchor_set_returns_empty() {
         let set = AnchorSet::empty();
-        let rules = build_rules_from_anchor_set(&set, 110);
+        let rules = build_rules_from_anchor_set(&set, 110, &mut SutraRegistry::new());
         assert!(rules.is_empty(), "empty AnchorSet → no rules");
     }
 }

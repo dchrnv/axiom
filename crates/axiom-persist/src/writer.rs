@@ -104,6 +104,7 @@ pub fn save(
         trust_calibration,
         octant_weights,
         activity_trace,
+        sutra_rows: snapshot.sutra_rows.clone(),
     };
 
     // Атомарная запись engine_state.bin:

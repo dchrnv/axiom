@@ -20,6 +20,7 @@ use crate::over_domain::{
     WAVES_TICK_INTERVAL, WeaverId,
 };
 use crate::snapshot::{DomainSnapshot, EngineSnapshot};
+use crate::sutra_registry::{SourceKind, SutraRegistry};
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Event, Token, FLAG_ACTIVE};
 use axiom_domain::AshtiCore;
@@ -173,6 +174,8 @@ pub struct AxiomEngine {
     pending_events: Vec<Event>,
     /// Глобальный COM-счётчик: монотонный источник event_id
     pub com_next_id: u64,
+    /// Реестр Сутры уровня — единственное место выдачи sutra_id (AXMONE КТ1).
+    sutra_registry: SutraRegistry,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -294,6 +297,7 @@ impl AxiomEngine {
             guardian: Guardian::new(genome),
             pending_events: Vec::new(),
             com_next_id: 1,
+            sutra_registry: SutraRegistry::new(),
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -343,6 +347,21 @@ impl AxiomEngine {
         let id = self.com_next_id;
         self.com_next_id += 1;
         id
+    }
+
+    /// Реестр Сутры уровня (только чтение).
+    pub fn sutra_registry(&self) -> &SutraRegistry {
+        &self.sutra_registry
+    }
+
+    /// Номер Сутры для (вид, ключ) — единственный путь выдачи sutra_id (AXMONE КТ1).
+    ///
+    /// Номера кончаются только после 4 млрд узоров; тогда — громкая остановка,
+    /// а не тихое переполнение.
+    pub(crate) fn sutra_id(&mut self, kind: SourceKind, key: u64) -> u32 {
+        self.sutra_registry
+            .register(kind, key)
+            .expect("реестр Сутры заполнен: номера кончились")
     }
 
     /// Число доменов в Engine (всегда 11 — AshtiCore фиксирован)
@@ -564,6 +583,7 @@ impl AxiomEngine {
             com_next_id: self.com_next_id,
             tick_count: self.tick_count,
             created_at: horizon,
+            sutra_rows: self.sutra_registry.rows().collect(),
         }
     }
 
@@ -603,6 +623,12 @@ impl AxiomEngine {
                 }
             }
         }
+
+        // Реестр Сутры: без него после загрузки пустой реестр выдал бы номера,
+        // уже занятые восстановленными токенами. Строки из snapshot() всегда верны;
+        // строки с диска axiom-persist проверяет до вызова restore_from.
+        engine.sutra_registry = SutraRegistry::from_rows(snapshot.sutra_rows.iter().copied())
+            .expect("строки реестра Сутры в снимке испорчены");
 
         // Восстанавливаем COM-счётчик и tick_count: монотонность гарантирована
         if snapshot.com_next_id > 0 {
@@ -699,7 +725,8 @@ impl AxiomEngine {
             self.had_intake_this_tick = true;
             let p = parse_inject_token_payload(&cmd.payload);
             let event_id = self.next_event_id();
-            let token = build_token_from_inject(&p, p.target_domain_id, event_id);
+            let sutra_id = self.sutra_id(SourceKind::External, event_id);
+            let token = build_token_from_inject(&p, p.target_domain_id, event_id, sutra_id);
 
             // Захватываем состояние до маршрутизации
             let tension_before = self.ashti.experience().tension_count();
@@ -870,7 +897,8 @@ impl AxiomEngine {
         }
 
         let event_id = self.next_event_id();
-        let token = build_token_from_inject(&p, p.target_domain_id, event_id);
+        let sutra_id = self.sutra_id(SourceKind::External, event_id);
+        let token = build_token_from_inject(&p, p.target_domain_id, event_id, sutra_id);
 
         match self.ashti.inject_token(domain_id, token) {
             Ok(_) => make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1),
@@ -914,7 +942,7 @@ impl AxiomEngine {
         let sutra_id = if p.proposed_sutra_id != 0 {
             p.proposed_sutra_id
         } else {
-            event_id as u32
+            self.sutra_id(SourceKind::External, event_id)
         };
 
         let mut token = Token::new(sutra_id, domain_id, p.position, event_id);
@@ -1305,8 +1333,9 @@ impl AxiomEngine {
             for created_at in self.context_recognizer.drain_resolution_tensions() {
                 use axiom_core::TOKEN_FLAG_DILEMMA;
                 let exp_domain_id = self.ashti.level_id() * 100 + 9;
+                let trace_id = self.sutra_id(SourceKind::Tension, created_at);
                 let mut tok = Token::new(
-                    crate::sutra_ids::tension_trace_id(created_at),
+                    trace_id,
                     exp_domain_id,
                     [0i16; 3],
                     created_at,
@@ -1869,16 +1898,19 @@ impl AxiomEngine {
 
         // 1. Слоевые якоря → SUTRA(100). Осевые якоря не инжектируются (R3/N2).
         let sutra_id: u16 = self.ashti.level_id() * 100;
-        let layer_iter = anchor_set.layers.iter().flatten();
-        for anchor in layer_iter {
+        for (layer_idx, layer) in anchor_set.layers.iter().enumerate() {
+          for anchor in layer {
             let event_id = self.next_event_id();
-            let mut token = Token::new(event_id as u32, sutra_id, anchor.position, event_id);
+            let key = crate::sutra_ids::anchor_key(&format!("layer:{}", layer_idx + 1), anchor);
+            let anchor_sutra_id = self.sutra_id(SourceKind::Anchor, key);
+            let mut token = Token::new(anchor_sutra_id, sutra_id, anchor.position, event_id);
             token.mass = 255;
             token.temperature = 0;
             token.state = axiom_core::STATE_LOCKED;
             if self.ashti.inject_token(sutra_id, token).is_ok() {
                 injected += 1;
             }
+          }
         }
 
         // 2. Доменные якоря → ASHTI(1-8): domain_id = level*100 + 1..=8
@@ -1887,7 +1919,9 @@ impl AxiomEngine {
             let domain_id: u16 = level * 100 + 1 + i as u16; // 101..=108
             for anchor in domain_anchors {
                 let event_id = self.next_event_id();
-                let mut token = Token::new(event_id as u32, domain_id, anchor.position, event_id);
+                let key = crate::sutra_ids::anchor_key(&format!("domain:{}", i + 1), anchor);
+                let anchor_sutra_id = self.sutra_id(SourceKind::Anchor, key);
+                let mut token = Token::new(anchor_sutra_id, domain_id, anchor.position, event_id);
                 token.mass = 255;
                 token.temperature = 0;
                 token.state = axiom_core::STATE_LOCKED;
@@ -1898,12 +1932,13 @@ impl AxiomEngine {
         }
 
         // 3. Subsystem anchors → MAYA(10): фиксированные примитивы для compute_energies.
-        // V2: sutra_id = fnv1a_anchor_id(anchor.id) — детерминированный, стабильный между запусками.
-        // Диапазон 0x8000_0001..=0xFFFF_FFFF не пересекается с event_ids и domain_position_hash.
+        // AXMONE КТ1: номер выдаёт реестр Сутры по ключу «subsystem:<id>» — тот же ключ
+        // в MAYA, в SUTRA (пункт 4 ниже) и в правилах гравитации, поэтому номер один и тот же.
         let maya_id: u16 = level * 100 + 10;
         for anchors in anchor_set.subsystems.values() {
             for anchor in anchors {
-                let anchor_sutra_id = fnv1a_anchor_id(&anchor.id);
+                let anchor_sutra_id =
+                    self.sutra_id(SourceKind::Anchor, crate::sutra_ids::anchor_key("subsystem", anchor));
                 let event_id = self.next_event_id();
                 let mut token = Token::new(anchor_sutra_id, maya_id, anchor.position, event_id);
                 token.mass = 200;
@@ -1946,8 +1981,9 @@ impl AxiomEngine {
                 _ => SubsystemId::Unknown,
             };
             for anchor in anchors {
-                // V2: детерминированный sutra_id совпадает с MAYA-токеном шага 3 → registry hit при позиционном совпадении
-                let anchor_sutra_id = fnv1a_anchor_id(&anchor.id);
+                // Тот же ключ, что у MAYA-токена шага 3 → тот же номер из реестра.
+                let anchor_sutra_id =
+                    self.sutra_id(SourceKind::Anchor, crate::sutra_ids::anchor_key("subsystem", anchor));
                 let event_id = self.next_event_id();
                 let mut token = Token::new(anchor_sutra_id, sutra_id, anchor.position, event_id);
                 token.mass = 80;
@@ -1993,7 +2029,7 @@ impl AxiomEngine {
         // Subsystem gravity rules (PRIM-TD-03): построить из AnchorSet при boot.
         let maya_id = self.ashti.level_id() * 100 + 10;
         self.subsystem_gravity_rules =
-            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id);
+            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &mut self.sutra_registry);
 
         injected
     }
@@ -2204,8 +2240,7 @@ fn parse_inject_token_payload(payload: &[u8; 48]) -> InjectTokenPayload {
         ],
         semantic_weight: read_f32_le(payload, 32),
         temperature: read_f32_le(payload, 36),
-        // reserved[0..4] = proposed_sutra_id (AE-TD-08): использовать как sutra_id если != 0.
-        // Позволяет TextPerceptor эмитировать детерминированный ID для связывания с якорями.
+        // Резерв: не читается (AXMONE КТ1 закрыл чтение reserved[0..4] как номера).
         reserved: [payload[40], payload[41], payload[42], payload[43], payload[44], payload[45]],
     }
 }
@@ -2299,7 +2334,12 @@ fn fnv1a_token_hash(token: &Token) -> u64 {
 }
 
 /// Построить Token из InjectTokenPayload
-fn build_token_from_inject(p: &InjectTokenPayload, domain_id: u16, event_id: u64) -> Token {
+fn build_token_from_inject(
+    p: &InjectTokenPayload,
+    domain_id: u16,
+    event_id: u64,
+    sutra_id: u32,
+) -> Token {
     let pos = [
         p.position[0].clamp(i16::MIN as f32, i16::MAX as f32) as i16,
         p.position[1].clamp(i16::MIN as f32, i16::MAX as f32) as i16,
@@ -2313,10 +2353,9 @@ fn build_token_from_inject(p: &InjectTokenPayload, domain_id: u16, event_id: u64
     let mass = p.mass.clamp(0.0, 255.0) as u8;
     let temperature = p.temperature.clamp(0.0, 255.0) as u8;
 
-    // AE-TD-08: если reserved[0..4] != 0 → использовать как proposed_sutra_id.
-    // Позволяет TextPerceptor назначить детерминированный ID для связывания с якорями.
-    let proposed = u32::from_le_bytes([p.reserved[0], p.reserved[1], p.reserved[2], p.reserved[3]]);
-    let sutra_id = if proposed != 0 { proposed } else { event_id as u32 };
+    // AXMONE КТ1: номер выдаёт реестр (вызывающий передаёт его готовым).
+    // Чтение reserved[0..4] как номера (AE-TD-08) закрыто; само поле остаётся в раскладке
+    // команды — зарезервированное место под поля токена.
 
     let mut token = Token::new(sutra_id, domain_id, pos, event_id);
     token.velocity = vel;
@@ -2326,10 +2365,6 @@ fn build_token_from_inject(p: &InjectTokenPayload, domain_id: u16, event_id: u64
     token
 }
 
-/// Якорь из конфига → sutra_id. Формула переехала в `sutra_ids::anchor_id` (AXMONE КТ1).
-fn fnv1a_anchor_id(id: &str) -> u32 {
-    crate::sutra_ids::anchor_id(id)
-}
 
 /// Построить SleepTrigger из SleepTriggerKind и текущего состояния DreamScheduler.
 fn octant_from_idx(i: usize) -> axiom_experience::Octant {
