@@ -174,6 +174,10 @@ pub enum Place {
     Nowhere,
 }
 
+/// Тип связи «часть → целое» (меронимия; архив `Connection v5.0`, семантические ядра:
+/// 0x06 MERONYM, 0x07 HOLONYM — обратное чтение). Младший байт — номер части в узле.
+pub const LINK_PART_OF: u16 = 0x0600;
+
 /// Узел, принятый дверью приёмной: токен для маршрутизации и ответ (номер, признак).
 struct AdmittedNode {
     token: Token,
@@ -652,6 +656,7 @@ impl AxiomEngine {
             created_at: horizon,
             sutra_rows: self.receiving.registry.rows(),
             receiving: self.receiving.novices(),
+            receiving_parts: self.receiving.all_parts(),
         }
     }
 
@@ -703,6 +708,7 @@ impl AxiomEngine {
 
         // Приёмная: сущности до сна.
         engine.receiving.restore_novices(snapshot.receiving.iter().copied());
+        engine.receiving.restore_parts(snapshot.receiving_parts.iter().cloned());
 
         // Восстанавливаем COM-счётчик и tick_count: монотонность гарантирована
         if snapshot.com_next_id > 0 {
@@ -1042,6 +1048,22 @@ impl AxiomEngine {
         if !self.place_is_sutra(id) && !self.receiving.holds(id) {
             self.receiving.admit(token);
         }
+        // Состав: части — уже пришедшие узлы того же вида. Состав принадлежит сущности
+        // (в приёмной до сна); на экране Майи — связь «часть → узел» (меронимия, 0x06),
+        // чтобы состав был виден уровню. Целое — обратное чтение той же связи.
+        let part_ids: Vec<u32> = [p.part1, p.part2]
+            .iter()
+            .take(p.part_count.min(2) as usize)
+            .filter_map(|&key| self.receiving.registry.get(kind, key))
+            .filter(|&pid| pid != id)
+            .collect();
+        if !part_ids.is_empty() {
+            self.receiving.add_parts(id, &part_ids);
+            for (i, &pid) in part_ids.iter().enumerate() {
+                self.link_part_on_maya(pid, id, i as u16, event_id);
+            }
+        }
+
         // Взгляд в домене входа — только в точке ASHTI или опыте.
         if domain_id != sutra_domain && domain_id != maya_domain
             && self.ashti.find_token_by_sutra_id(domain_id, id).is_none()
@@ -1051,6 +1073,30 @@ impl AxiomEngine {
 
         let flag = if known { node_answer::KNOWN } else { node_answer::NEW };
         Ok(AdmittedNode { token, answer: (id, flag) })
+    }
+
+    /// Связь «часть → узел» на экране Майи (тип 0x06 — меронимия, архив
+    /// `Connection v5.0`, семантические ядра). Одна связь на пару.
+    fn link_part_on_maya(&mut self, part_id: u32, node_id: u32, index: u16, event_id: u64) {
+        let maya_id = self.ashti.level_id() * 100 + 10;
+        let link_type = LINK_PART_OF | (index & 0x00FF);
+        let exists = self
+            .ashti
+            .index_of(maya_id)
+            .and_then(|i| self.ashti.state(i))
+            .is_some_and(|st| {
+                st.connections.iter().any(|c| {
+                    c.source_id == part_id && c.target_id == node_id && (c.link_type >> 8) == (LINK_PART_OF >> 8)
+                })
+            });
+        if exists {
+            return;
+        }
+        let mut conn = Connection::new(part_id, node_id, maya_id, event_id);
+        conn.link_type = link_type;
+        conn.strength = 1.0;
+        conn.flags |= FLAG_ACTIVE;
+        let _ = self.ashti.inject_connection(maya_id, conn);
     }
 
     /// Позиция сущности номера: из Сутры или из приёмной.

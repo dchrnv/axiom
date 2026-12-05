@@ -95,3 +95,28 @@ fn v2_is_read_with_conversion() {
         assert_eq!(loaded.place_of(id), Place::Receiving);
     }
 }
+
+#[test]
+fn v3_keeps_node_parts() {
+    use axiom_ucl::{node_answer, node_kind, InjectNodePayload};
+    let cmd = |key: u64, parts: &[u64]| {
+        let p = InjectNodePayload {
+            kind: node_kind::AXMG,
+            key,
+            part_count: parts.len() as u8,
+            part1: parts.first().copied().unwrap_or(0),
+            part2: parts.get(1).copied().unwrap_or(0),
+            ..Default::default()
+        };
+        UclCommand::new(OpCode::InjectNode, 100, 100, 0).with_payload(&p)
+    };
+    let mut engine = AxiomEngine::new();
+    let a = node_answer::read(&engine.process_command(&cmd(1, &[])).reserved).0;
+    let b = node_answer::read(&engine.process_command(&cmd(2, &[])).reserved).0;
+    let c = node_answer::read(&engine.process_command(&cmd(3, &[1, 2])).reserved).0;
+
+    let dir = temp_dir("parts");
+    save(&engine, &dir, &WriteOptions::default()).expect("save");
+    let loaded = load(&dir).expect("load").engine;
+    assert_eq!(loaded.receiving().parts_of(c), &[a, b]);
+}

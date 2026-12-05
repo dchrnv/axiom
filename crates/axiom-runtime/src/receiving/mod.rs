@@ -18,12 +18,16 @@ pub struct Receiving {
     /// Сущности до сна: номер → запись сущности. BTreeMap — порядок по номеру,
     /// одинаковый между запусками.
     novices: BTreeMap<u32, Token>,
+    /// Состав новичков: номер узла → номера его частей (по порядку прихода, без
+    /// повторов). Состав принадлежит сущности, а не домену: до сна он здесь,
+    /// после сна — связями в Сутре.
+    parts: BTreeMap<u32, Vec<u32>>,
 }
 
 impl Receiving {
     /// Пустая приёмная со своим реестром.
     pub fn new() -> Self {
-        Self { registry: SharedSutraRegistry::new(), novices: BTreeMap::new() }
+        Self { registry: SharedSutraRegistry::new(), novices: BTreeMap::new(), parts: BTreeMap::new() }
     }
 
     /// Реестр уровня (общая ссылка).
@@ -48,9 +52,39 @@ impl Receiving {
         true
     }
 
-    /// Отпустить новичка: перенесён в Сутру или отпущен сном. Возвращает запись.
+    /// Отпустить новичка: перенесён в Сутру или отпущен сном. Возвращает запись;
+    /// состав новичка уходит вместе с ней.
     pub fn release(&mut self, sutra_id: u32) -> Option<Token> {
+        self.parts.remove(&sutra_id);
         self.novices.remove(&sutra_id)
+    }
+
+    /// Добавить части к составу новичка. Части без записи сущности новичка не
+    /// принимаются; повторы и ссылка узла на самого себя отбрасываются.
+    /// Возвращает, сколько частей добавлено.
+    pub fn add_parts(&mut self, sutra_id: u32, parts: &[u32]) -> usize {
+        if !self.novices.contains_key(&sutra_id) {
+            return 0;
+        }
+        let list = self.parts.entry(sutra_id).or_default();
+        let mut added = 0;
+        for &p in parts {
+            if p != 0 && p != sutra_id && !list.contains(&p) {
+                list.push(p);
+                added += 1;
+            }
+        }
+        added
+    }
+
+    /// Состав новичка (пусто, если частей нет).
+    pub fn parts_of(&self, sutra_id: u32) -> &[u32] {
+        self.parts.get(&sutra_id).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Состав всех новичков по порядку номеров — для снимка.
+    pub fn all_parts(&self) -> Vec<(u32, Vec<u32>)> {
+        self.parts.iter().map(|(k, v)| (*k, v.clone())).collect()
     }
 
     /// Живёт ли сущность этого номера в приёмной.
@@ -81,8 +115,16 @@ impl Receiving {
     /// Заменить новичков записями из снимка.
     pub fn restore_novices(&mut self, entities: impl IntoIterator<Item = Token>) {
         self.novices.clear();
+        self.parts.clear();
         for e in entities {
             self.admit(e);
+        }
+    }
+
+    /// Восстановить состав из снимка (после `restore_novices`).
+    pub fn restore_parts(&mut self, parts: impl IntoIterator<Item = (u32, Vec<u32>)>) {
+        for (id, list) in parts {
+            self.add_parts(id, &list);
         }
     }
 }
@@ -131,6 +173,18 @@ mod tests {
         }
         let ids: Vec<u32> = r.novices().iter().map(|t| t.sutra_id).collect();
         assert_eq!(ids, vec![2, 4, 7, 9]);
+    }
+
+    #[test]
+    fn parts_belong_to_a_novice_without_repeats() {
+        let mut r = Receiving::new();
+        r.admit(token(10, 109, 1));
+        assert_eq!(r.add_parts(10, &[3, 4, 3, 10, 0]), 2, "повторы, сам узел и 0 отброшены");
+        assert_eq!(r.add_parts(10, &[5, 4]), 1, "продолжение списка частей");
+        assert_eq!(r.parts_of(10), &[3, 4, 5]);
+        assert_eq!(r.add_parts(11, &[3]), 0, "без записи сущности частей нет");
+        r.release(10);
+        assert!(r.parts_of(10).is_empty(), "состав уходит вместе с сущностью");
     }
 
     #[test]

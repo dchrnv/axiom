@@ -40,6 +40,8 @@ pub struct EngineSnapshot {
     pub sutra_rows: Vec<SutraRow>,
     /// Сущности приёмной до сна, по порядку номеров (docs/specs/spec-receiving.md).
     pub receiving: Vec<Token>,
+    /// Состав новичков приёмной: номер узла → номера частей.
+    pub receiving_parts: Vec<(u32, Vec<u32>)>,
 }
 
 impl EngineSnapshot {
@@ -52,6 +54,7 @@ impl EngineSnapshot {
             created_at: 0,
             sutra_rows: Vec::new(),
             receiving: Vec::new(),
+            receiving_parts: Vec::new(),
         }
     }
 

@@ -165,3 +165,72 @@ fn snapshot_keeps_the_receiving() {
     }
 }
 
+/// Узел с частями (ключи частей — уже пришедшие узлы того же вида), без подсказки позиции.
+fn node_with_parts(key: u64, parts: &[u64], flags: u8) -> UclCommand {
+    let payload = InjectNodePayload {
+        kind: node_kind::AXMG,
+        key,
+        weight: 1,
+        part_count: parts.len() as u8,
+        part1: parts.first().copied().unwrap_or(0),
+        part2: parts.get(1).copied().unwrap_or(0),
+        flags,
+        ..Default::default()
+    };
+    UclCommand::new(OpCode::InjectNode, SUTRA_ID as u32, 100, 0).with_payload(&payload)
+}
+
+fn answer(engine: &mut AxiomEngine, cmd: &UclCommand) -> u32 {
+    node_answer::read(&engine.process_command(cmd).reserved).0
+}
+
+fn part_links(engine: &AxiomEngine, node: u32) -> Vec<(u32, u16)> {
+    let mut links: Vec<(u32, u16)> = engine
+        .snapshot()
+        .domains
+        .iter()
+        .find(|d| d.domain_id == 110)
+        .map(|d| {
+            d.connections
+                .iter()
+                .filter(|c| c.target_id == node && (c.link_type >> 8) == 0x06)
+                .map(|c| (c.source_id, c.link_type))
+                .collect()
+        })
+        .unwrap_or_default();
+    links.sort();
+    links
+}
+
+/// Состав узла: части записаны у сущности в приёмной, на экране Майи — связи
+/// «часть → узел»; узел ставится между частями; повтор связей не множит.
+#[test]
+fn node_parts_are_recorded_and_linked() {
+    let mut engine = AxiomEngine::new();
+    let a = answer(&mut engine, &node(1));
+    let b = answer(&mut engine, &node(2));
+    let c = answer(&mut engine, &node_with_parts(3, &[1, 2], 0));
+    assert_eq!(engine.receiving().parts_of(c), &[a, b]);
+    assert_eq!(part_links(&engine, c), vec![(a, 0x0600), (b, 0x0601)]);
+
+    let pa = engine.receiving().entity(a).unwrap().position;
+    let pb = engine.receiving().entity(b).unwrap().position;
+    let pc = engine.receiving().entity(c).unwrap().position;
+    for k in 0..3 {
+        assert_eq!(pc[k] as i32, (pa[k] as i32 + pb[k] as i32) / 2, "узел — между частями");
+    }
+
+    // Повтор узла не множит связи и состав.
+    answer(&mut engine, &node_with_parts(3, &[1, 2], 0));
+    assert_eq!(part_links(&engine, c).len(), 2);
+    assert_eq!(engine.receiving().parts_of(c).len(), 2);
+
+    // Продолжение списка частей: тот же ключ, ещё одна часть; неизвестная часть пропускается.
+    let d = answer(&mut engine, &node(4));
+    answer(&mut engine, &node_with_parts(3, &[4, 999], axiom_ucl::node_flags::CONTINUATION));
+    assert_eq!(engine.receiving().parts_of(c), &[a, b, d]);
+
+    // Снимок сохраняет состав.
+    let restored = AxiomEngine::restore_from(&engine.snapshot());
+    assert_eq!(restored.receiving().parts_of(c), &[a, b, d]);
+}

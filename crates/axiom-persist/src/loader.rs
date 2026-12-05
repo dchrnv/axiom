@@ -144,6 +144,7 @@ fn state_to_snapshot(state: &StoredEngineState) -> axiom_runtime::EngineSnapshot
         created_at: 0,
         sutra_rows: state.sutra_rows.clone(),
         receiving: state.receiving.clone(),
+        receiving_parts: state.receiving_parts.clone(),
     }
 }
 

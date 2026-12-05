@@ -124,6 +124,9 @@ pub struct StoredEngineState {
     /// AXMONE, приёмная (формат v3): сущности до сна, по порядку номеров.
     #[serde(default)]
     pub receiving: Vec<Token>,
+    /// Состав новичков приёмной: номер узла → номера частей.
+    #[serde(default)]
+    pub receiving_parts: Vec<(u32, Vec<u32>)>,
 }
 
 /// Состояние движка в формате v2 (до приёмной). Читается и переводится в v3:
@@ -179,6 +182,7 @@ impl StoredEngineState {
             activity_trace: v2.activity_trace,
             sutra_rows: v2.sutra_rows,
             receiving,
+            receiving_parts: Vec::new(),
         }
     }
 }
