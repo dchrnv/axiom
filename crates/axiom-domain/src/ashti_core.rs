@@ -619,6 +619,61 @@ impl AshtiCore {
         pruned_total
     }
 
+    /// Отпустить токены домена без внимания вместе с их связями: уснувшие
+    /// (STATE_SLEEPING) и те, чьё последнее событие раньше `before_event`.
+    /// Запертые (STATE_LOCKED) остаются всегда. Возвращает число отпущенных.
+    /// Очистка Майи раз в N тиков (docs/specs/spec-one-token.md, шаг 6).
+    pub fn release_unattended(&mut self, domain_id: u16, before_event: u64) -> usize {
+        use axiom_core::{STATE_LOCKED, STATE_SLEEPING};
+        let i = match self.index_of(domain_id) {
+            Some(i) => i,
+            None => return 0,
+        };
+        let goes = |t: &axiom_core::Token| {
+            t.state != STATE_LOCKED && (t.state == STATE_SLEEPING || t.last_event_id < before_event)
+        };
+        let gone: std::collections::HashSet<u32> = self.states[i]
+            .tokens
+            .iter()
+            .filter(|t| goes(t))
+            .map(|t| t.sutra_id)
+            .collect();
+        if gone.is_empty() {
+            return 0;
+        }
+        let before = self.states[i].tokens.len();
+        self.states[i].tokens.retain(|t| !goes(t));
+        let removed = before - self.states[i].tokens.len();
+        self.states[i]
+            .connections
+            .retain(|c| !gone.contains(&c.source_id) && !gone.contains(&c.target_id));
+        self.domains[i].active_tokens = self.states[i].token_count();
+        removed
+    }
+
+    /// Внимание к токену номера в домене: новое последнее событие; уснувший —
+    /// просыпается (STATE_ACTIVE, valence 1). Возвращает индекс, если токен спал
+    /// (для frontier); `None` — токена нет или он не спал.
+    pub fn touch_token(&mut self, domain_id: u16, sutra_id: u32, event_id: u64) -> Option<usize> {
+        use axiom_core::{STATE_ACTIVE, STATE_LOCKED, STATE_SLEEPING};
+        let i = self.index_of(domain_id)?;
+        let (idx, t) = self.states[i]
+            .tokens
+            .iter_mut()
+            .enumerate()
+            .find(|(_, t)| t.sutra_id == sutra_id)?;
+        if t.state == STATE_LOCKED {
+            return None;
+        }
+        t.last_event_id = event_id;
+        if t.state != STATE_SLEEPING {
+            return None;
+        }
+        t.state = STATE_ACTIVE;
+        t.valence = 1;
+        Some(idx)
+    }
+
     /// Перевести токен с данным sutra_id в STATE_SLEEPING, valence=0.
     /// Вызывается при обработке TokenDecayed события.
     /// Ищет токен во всех 11 доменах. Возвращает копию токена если нашёл

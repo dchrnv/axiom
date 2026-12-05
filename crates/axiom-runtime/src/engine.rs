@@ -131,6 +131,9 @@ pub struct TickSchedule {
     /// Целевая длительность тика в наносекундах для TickBudget (S5).
     /// Default: 1_000_000 (1 ms = 1000 Hz max rate).
     pub target_tick_ns: u64,
+    /// Очистка Майи: каждые N тиков отпускаются взгляды без внимания (default: 500;
+    /// порядок 100–1000; 0 = отключено). docs/specs/spec-one-token.md, шаг 6.
+    pub maya_cleanup_interval: u32,
 }
 
 impl Default for TickSchedule {
@@ -152,6 +155,7 @@ impl Default for TickSchedule {
             memory_pressure_threshold_bytes: 1_932_735_283,
             enable_layer_priority: false,
             target_tick_ns: 1_000_000,
+            maya_cleanup_interval: 500,
         }
     }
 }
@@ -222,6 +226,12 @@ pub struct AxiomEngine {
     /// Реестр Сутры уровня — единственное место выдачи sutra_id (AXMONE КТ1).
     /// Приёмная уровня: реестр номеров и сущности до сна (docs/specs/spec-receiving.md).
     receiving: Receiving,
+    /// Очистка Майи: отпущено взглядов в последний раз и всего.
+    maya_released_last: usize,
+    maya_released_total: u64,
+    /// Номер события на прошлой очистке Майи: взгляд, чьё последнее событие
+    /// раньше этой отметки, за окно внимания не получил.
+    maya_cleanup_mark: u64,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -345,6 +355,9 @@ impl AxiomEngine {
             pending_events: Vec::new(),
             com_next_id: 1,
             receiving: Receiving::new(),
+            maya_released_last: 0,
+            maya_released_total: 0,
+            maya_cleanup_mark: 0,
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -433,6 +446,11 @@ impl AxiomEngine {
     /// Приёмная уровня: реестр номеров и сущности до сна.
     pub fn receiving(&self) -> &Receiving {
         &self.receiving
+    }
+
+    /// Очистка Майи: (отпущено в последний раз, отпущено всего).
+    pub fn maya_released(&self) -> (usize, u64) {
+        (self.maya_released_last, self.maya_released_total)
     }
 
     /// Число доменов в Engine (всегда 11 — AshtiCore фиксирован)
@@ -1147,6 +1165,10 @@ impl AxiomEngine {
     fn place_maya_view(&mut self, sutra_id: u32, position: [i16; 3], mass: u8, temperature: u8, event_id: u64) {
         let maya_id = self.ashti.level_id() * 100 + 10;
         if self.ashti.find_token_by_sutra_id(maya_id, sutra_id).is_some() {
+            // Взгляд уже есть: внимание к нему; уснувший — просыпается.
+            if let Some(idx) = self.ashti.touch_token(maya_id, sutra_id, event_id) {
+                self.ashti.push_to_frontier(maya_id, idx);
+            }
             return;
         }
         let mut maya_tok = Token::new(sutra_id, maya_id, position, event_id);
@@ -1526,6 +1548,19 @@ impl AxiomEngine {
         }
 
         // Cold path: subsystem gravity (PRIM-TD-03)
+        // Очистка Майи раз в N тиков: отпускаются взгляды без внимания за окно
+        // (последнее событие раньше прошлой очистки) и уснувшие; запертые якоря
+        // остаются. Сущности приёмной не трогаются — их судьбу решает сон.
+        if s.maya_cleanup_interval > 0 && t.is_multiple_of(s.maya_cleanup_interval as u64) {
+            let maya_id = self.ashti.level_id() * 100 + 10;
+            let released = self
+                .ashti
+                .release_unattended(maya_id, self.maya_cleanup_mark);
+            self.maya_cleanup_mark = self.com_next_id;
+            self.maya_released_last = released;
+            self.maya_released_total += released as u64;
+        }
+
         // Медленное смысловое смещение — Values pull/push + Abstractions pull.
         // НЕ в apply_gravity_batch — горячий путь не трогаем.
         if s.subsystem_gravity_interval > 0

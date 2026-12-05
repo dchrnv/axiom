@@ -48,6 +48,7 @@
 - при входе через дверь сущности живут только в Сутре или приёмной — `receiving_traps.rs`, `node_run_keeps_entities_in_sutra_or_receiving`;
 - снаружи нельзя назваться внутренним видом — `receiving_traps.rs`, `internal_kinds_are_refused_from_outside`;
 - состав узла записан у сущности и виден в Майе связями «часть → узел», узел — между частями — `receiving_traps.rs`, `node_parts_are_recorded_and_linked`; на диске — `receiving_persist_tests.rs`, `v3_keeps_node_parts`.
+- очистка Майи отпускает взгляды без внимания и не трогает сущности приёмной и запертые якоря — `receiving_traps.rs`, `maya_cleanup_releases_unattended_views_not_entities`; правило отпускания — `axiom-domain/tests/ashti_core_tests.rs`, `release_unattended_keeps_locked_and_recent_drops_stale_with_links`.
 
 ## Открыто
 - Кадр, вытесненный из опыта, остаётся в приёмной до сна. Замер: 20 000 тиков простоя после прогона — приёмная 40 → 80 кадров, переносов в Сутру 0, записей без взгляда в опыте 0. Сон сейчас кадры не переносит (`DEFERRED.md`, «Сон глотает ответы ядра»).

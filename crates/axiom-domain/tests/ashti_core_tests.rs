@@ -239,3 +239,47 @@ fn test_reconcile_does_not_remove_tokens() {
         "reconcile не должен удалять живые токены"
     );
 }
+
+// ─── Очистка Майи: внимание и отпускание (AXMONE, spec-one-token шаг 6) ─────
+
+#[test]
+fn release_unattended_keeps_locked_and_recent_drops_stale_with_links() {
+    use axiom_core::{Connection, Token, STATE_ACTIVE, STATE_LOCKED};
+    let mut core = AshtiCore::new(1);
+    let maya = 110u16;
+    let mk = |id: u32, event: u64, state: u8| {
+        let mut t = Token::new(id, maya, [0, 0, 0], event);
+        t.state = state;
+        t
+    };
+    core.inject_token(maya, mk(1, 5, STATE_ACTIVE)).unwrap(); // старый — уходит
+    core.inject_token(maya, mk(2, 50, STATE_ACTIVE)).unwrap(); // свежий — остаётся
+    core.inject_token(maya, mk(3, 1, STATE_LOCKED)).unwrap(); // запертый — остаётся
+    core.inject_connection(maya, Connection::new(1, 2, maya, 6))
+        .unwrap();
+    core.inject_connection(maya, Connection::new(2, 3, maya, 51))
+        .unwrap();
+
+    assert_eq!(core.release_unattended(maya, 10), 1);
+    let ids: Vec<u32> = core
+        .state(core.index_of(maya).unwrap())
+        .unwrap()
+        .tokens
+        .iter()
+        .map(|t| t.sutra_id)
+        .collect();
+    assert_eq!(ids, vec![2, 3]);
+    assert_eq!(
+        core.state(core.index_of(maya).unwrap())
+            .unwrap()
+            .connections
+            .len(),
+        1,
+        "связь отпущенного ушла"
+    );
+
+    // Внимание продлевает жизнь: после touch токен 2 переживает отметку 60.
+    assert_eq!(core.touch_token(maya, 2, 70), None, "не спал — индекса нет");
+    assert_eq!(core.release_unattended(maya, 60), 0);
+    assert_eq!(core.touch_token(maya, 3, 80), None, "запертый не трогается");
+}

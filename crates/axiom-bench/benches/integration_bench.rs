@@ -68,6 +68,7 @@ fn schedule_hot_only() -> TickSchedule {
         goal_check_interval: 0,
         reconcile_interval: 0,
         persist_check_interval: 0,
+        maya_cleanup_interval: 0,
         ..TickSchedule::default()
     }
 }

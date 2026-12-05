@@ -234,3 +234,61 @@ fn node_parts_are_recorded_and_linked() {
     let restored = AxiomEngine::restore_from(&engine.snapshot());
     assert_eq!(restored.receiving().parts_of(c), &[a, b, d]);
 }
+
+/// Очистка Майи (шаг 6): уснувшие взгляды отпускаются раз в N тиков, сущности
+/// приёмной остаются; знакомый узел после очистки получает тот же номер и новый взгляд.
+#[test]
+fn maya_cleanup_releases_unattended_views_not_entities() {
+    let (mut engine, answers) = engine_after_node_run();
+    let ids: HashSet<u32> = answers.iter().map(|a| a.0).collect();
+    let in_receiving_before = engine.receiving().len();
+    let maya_views = |e: &AxiomEngine| -> usize {
+        e.snapshot()
+            .domains
+            .iter()
+            .find(|d| d.domain_id == 110)
+            .map(|d| {
+                d.tokens
+                    .iter()
+                    .filter(|t| ids.contains(&t.sutra_id))
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+    let before = maya_views(&engine);
+    let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
+    for _ in 0..5000 {
+        engine.process_command(&tick);
+    }
+    let after = maya_views(&engine);
+    let (_, total) = engine.maya_released();
+    eprintln!(
+        "взгляды узлов в Майе: до {before}, после 5000 тиков {after}; отпущено всего {total}"
+    );
+    assert!(total > 0, "очистка что-то отпустила");
+    assert!(after < before, "уснувшие взгляды узлов отпущены");
+    assert!(
+        engine.receiving().len() >= in_receiving_before,
+        "сущности приёмной очистка не трогает"
+    );
+    for &id in &ids {
+        assert_eq!(engine.place_of(id), Place::Receiving);
+    }
+
+    // Знакомый узел пришёл снова: тот же номер, «уже был», взгляд в Майе снова есть.
+    let r = engine.process_command(&node(1));
+    let (id, flag) = node_answer::read(&r.reserved);
+    assert!(ids.contains(&id));
+    assert_eq!(flag, node_answer::KNOWN);
+    let maya = engine
+        .snapshot()
+        .domains
+        .into_iter()
+        .find(|d| d.domain_id == 110)
+        .unwrap();
+    assert_eq!(
+        maya.tokens.iter().filter(|t| t.sutra_id == id).count(),
+        1,
+        "один взгляд на номер"
+    );
+}
