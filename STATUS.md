@@ -1,11 +1,11 @@
 # AXIOM Status
 
-**Обновлено:** 2026-06-21  
-**Состояние: ПРОЕКТ СЛОМАН. РЕМОНТ.**
+**Обновлено:** 2026-12-06
+**Состояние: ремонт (AXMONE) идёт.** План — [docs/specs/plan-axmone.md](docs/specs/plan-axmone.md), журнал — [docs/specs/repair-journal.md](docs/specs/repair-journal.md).
 
-**Проверка 2026-12-04:** `cargo test --workspace` — 1784 passed · 0 failed · 8 ignored. После удаления UI и агентского слоя — 1545 passed · 0 failed · 3 ignored, 17 крейтов.
+**Проверка 2026-12-06:** `cargo test --workspace` — 1657 passed · 1 failed · 3 ignored, 18 крейтов. Упавший — `axiom-neural` `test_infer_time_reasonable` (замер времени, на облачной машине в release; падал и до правок).
 
-Причины:
+Причины, по которым проект признан сломанным (2026-06-21):
 - Архитектура агента реализована как классификатор текста
 - Домены имеют имена без соответствующего поведения
 - Структуры данных описывают функциональность которой нет в коде
@@ -14,9 +14,35 @@
 
 ---
 
+## Ремонт: сделано
+
+| Шаг | Что | Где |
+|---|---|---|
+| КТ0 | Удалены UI и агентский слой; 17 крейтов, 1545 тестов | `docs/specs/plan-axmone.md` |
+| КТ1 | Номера выдаёт один реестр уровня (`SutraRegistry`); одна FNV на `axiom-runtime`; метка `axmone-kt1` | `docs/specs/spec-kt1-identity.md` |
+| Сутра | Сутра вмещает свои якоря; ёмкость — от бюджета памяти (`config/memory.yaml`) | `docs/specs/spec-sutra-capacity.md` |
+| Приёмная | Дверь `InjectNode`, состав узлов, режимы усталости, давление памяти, запас под «безопасность» | `crates/axiom-runtime/src/receiving/PASSPORT.md` |
+| Сон | Перенос в Сутру подтверждённого повтором; разовое отпускается | `docs/specs/spec-sleep.md` |
+| Порт | `crates/axiom-port` — вход узлов, вид, связи Сутры, сон перед выключением | `crates/axiom-port/PASSPORT.md` |
+| Стенд | Прогоны A, B, C, D; отчёты в `stand/reports/`, сводка — `HISTORY.md` | `stand/PASSPORT.md` |
+
+Модули с паспортом (проверяет тест-страж `axiom-runtime/tests/passports.rs`): реестр Сутры, приёмная, порт, стенд.
+
+## Ремонт: дальше
+
+КТ2 — роли доменов и октаэдр осей, сверка физики доменов с архивом. Прогон E стенда (модель + axmg + Аксиом). Планы — [ROADMAP.md](ROADMAP.md).
+
+## Крейты
+
+`axiom-core`, `axiom-config`, `axiom-genome`, `axiom-frontier`, `axiom-space`, `axiom-shell`, `axiom-heartbeat`, `axiom-ucl`, `axiom-upo`, `axiom-arbiter`, `axiom-domain`, `axiom-experience`, `axiom-runtime`, `axiom-persist`, `axiom-neural`, `axiom-seed`, `axiom-bench`, `axiom-port`; рядом — `stand/` (`axiom-stand`).
+
 ---
 
-## Текущее состояние
+# До ремонта (до 2026-06-21, не обновляется)
+
+Ниже — состояние проекта до признания поломки. Часть описанных крейтов и инструментов (axiom-agent, axiom-node, axiom-protocol, axiom-broadcasting, axiom-observe, tools/*) удалена в КТ0. Описания отражают замысел того времени, не проверенное поведение.
+
+## Журнал
 
 **1793 тестов · 0 failed · 8 ignored** (2026-06-19)
 
@@ -503,7 +529,7 @@ Performance & Tooling Sprint ✅ (2026-05-29):
 
 ---
 
-## Crates
+## Крейты (2026-06)
 
 | Crate | Тесты | Описание |
 |-------|-------|----------|
@@ -537,7 +563,7 @@ Performance & Tooling Sprint ✅ (2026-05-29):
 
 ---
 
-## Этапы
+## Этапы (2026-06)
 
 | Этап | Название | Статус |
 |------|----------|--------|

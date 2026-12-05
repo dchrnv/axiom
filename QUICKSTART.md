@@ -1,10 +1,10 @@
 # AXIOM Quick Start
 
-Axiom — библиотека (Rust workspace), без UI и без агентского слоя.
+Axiom — библиотека (Rust workspace), без UI и без агентского слоя. Внешний код говорит с ядром через порт (`crates/axiom-port`).
 
 ## Требования
 
-- Linux (Arch рекомендуется)
+- Linux
 - Rust 1.75+
 
 ```bash
@@ -17,9 +17,11 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 git clone https://github.com/dchrnv/axiom.git
 cd axiom
 
-cargo test --workspace   # 1545 тестов, 0 failures (2026-12-04)
+cargo test --workspace   # 1657 тестов, 3 отложены (2026-12-06)
 cargo build --release
 ```
+
+Тест `axiom-neural` `test_infer_time_reasonable` — замер времени; на медленной машине в release может не уложиться в порог.
 
 ## Команды just
 
@@ -30,8 +32,22 @@ just bench          # бенчмарки (axiom-bench)
 just build-release
 ```
 
+## Стенд
+
+Стенд прогоняет корпуса через порт и пишет отчёт текстом в `stand/reports/`. Корпуса в репозитории не хранятся — путь к файлу передаётся в команде.
+
+```bash
+cargo run --release -p axiom-stand -- a <файлы…>                  # Аксиом на сырых корпусах
+cargo run --release -p axiom-stand -- b <файлы…>                  # axmg → Аксиом
+cargo run --release -p axiom-stand -- c                           # локальная модель (LM Studio)
+cargo run --release -p axiom-stand -- d stand/questions/zaitsev.yaml <файлы…>   # модель + подсказка из памяти
+```
+
+Настройки — `stand/stand.yaml`, бюджет памяти — `config/memory.yaml`. Все команды и ключи — [stand/PASSPORT.md](stand/PASSPORT.md).
+
 ## Дальше
 
-- Структура и принципы — [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md)
-- Состояние ремонта — [STATUS.md](STATUS.md), [docs/specs/repair-journal.md](docs/specs/repair-journal.md)
+- Состояние ремонта — [STATUS.md](STATUS.md), [docs/specs/plan-axmone.md](docs/specs/plan-axmone.md), [docs/specs/repair-journal.md](docs/specs/repair-journal.md)
+- Порт — [crates/axiom-port/PASSPORT.md](crates/axiom-port/PASSPORT.md)
+- Правила разработки — [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) (версия 2026-06, до ремонта)
 - Старая документация (эталон) — `docs/archive/`

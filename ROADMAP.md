@@ -1,46 +1,43 @@
 # Axiom Roadmap
 
-**Версия:** 84.0
-**Дата:** 2026-06-14
+**Версия:** 85.0
+**Дата:** 2026-12-06
 
 ---
 
 ## Текущее состояние
 
+Идёт ремонт (AXMONE). Сделано: КТ0, КТ1, ёмкость Сутры, приёмная, сон, порт, стенд (прогоны A–D). Подробности — [STATUS.md](STATUS.md), план — [docs/specs/plan-axmone.md](docs/specs/plan-axmone.md).
+
 ```
-axiom-core → axiom-arbiter → axiom-domain → axiom-runtime
+axiom-core → axiom-arbiter → axiom-domain → axiom-runtime → axiom-port → stand
                                                     ↑
 axiom-config → axiom-genome → axiom-frontier    axiom-persist
-axiom-space → axiom-shell → axiom-heartbeat         ↑
+axiom-space → axiom-shell → axiom-heartbeat
 axiom-ucl → axiom-upo
-axiom-neural  axiom-seed
+axiom-neural  axiom-seed  axiom-bench
 ```
 
-**1545 тестов (2026-12-04, после удаления UI и агентского слоя).**
+**1657 тестов (2026-12-06).**
 
 ---
 
 ## Следующие задачи
 
-Нет активного плана. CORPUS-TD-01 и INJECT-TD-01 завершены (2026-06-14).
+- **КТ2 — домены и октаэдр.** Роли доменов, оси октаэдра, сверка физики доменов с архивом (трение расходится в 8 из 10 доменов, гравитации и остывания в коде нет) — `docs/specs/plan-axmone.md`, КТ2.
+- **Прогон E стенда** — модель + axmg + Аксиом.
+- **Прогон D, продолжение:** Сутра как фильтр кусков для окна; слияние соседних окон.
 
-Варианты:
-- Прогнать `corpus_real.yaml` через OBS Real и посмотреть реальную точность TextPerceptor
-- Добавить seed-файлы для остальных подсистем (`mathematics_c1.yaml`, `logic_c1.yaml` и т.д.)
-- Вернуться к работе с органическими текстами (Гита и стихи через FileIngester)
+## Открыто
 
----
+- Как Аксиому помнить разовые факты: сон переносит в Сутру повторяющееся, факт в корпусе встречается один раз.
+- Рост реестра; отказ на неизвестную часть; промоция кадров ткача.
+- Очередь приёмной, проверка диска, сохранение раз в N событий — `docs/specs/spec-receiving.md` §6–7.
+- Время и события, шов с axmg, фокус внимания — `docs/specs/plan-axmone.md`.
 
 ## Не в активном плане
 
-- **FOUND-TD-02** — Seed Injection C1 полная (Seed Compiler подключение). См. DEFERRED.
-- **FOUND-TD-03** — Composition Rules V1.0 (абстракции через декларативные формулы). После C1 устоялся.
-- **OBS-MON-01/02** — Мониторинг трасс и activity dynamics. См. DEFERRED.md.
-- **COMP-01** — Vital Signs окно (Companion). См. DEFERRED.md.
-- **V7-D: SubsystemExport/Import** — обмен подсистемами между инстансами.
-- **V8** — Axiogenesis through Dilemmas. После 6+ месяцев реальной работы.
-- **Neural Integration Этап 2** — AudioPerceptor, Speech Commands, Vision. После обучения модели.
-- **Neural Integration Этап 3** — ультразвук, расширенный STT. После этапа 2.
+Задачи, отложенные до ремонта (FOUND-TD-*, OBS-MON-*, COMP-01, V7-D, V8, Neural Integration этапы 2–3), — в [DEFERRED.md](DEFERRED.md). Пересматриваются после ремонта: часть описывает удалённые слои.
 
 ---
 
