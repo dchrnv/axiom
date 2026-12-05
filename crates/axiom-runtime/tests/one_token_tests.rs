@@ -9,7 +9,8 @@
 //   правило 4 — взгляд не меняет идентичность (страж);
 //   правило 5 — развёртка кадра в другой домен даёт взгляд того же номера;
 //   ход, шаг 5 — номер кадра появляется только у родившегося кадра.
-// Правила 1, 2 и 6 получают ловушки вместе с дверью `InjectNode` и адресом в реестре.
+//   правило 2 — у номера с токеном есть место в цепочке (кроме доменных якорей).
+// Правила 1 и 6 получают ловушки вместе с дверью `InjectNode` и очисткой Майи.
 
 use axiom_config::AnchorSet;
 use axiom_runtime::{AxiomEngine, SourceKind};
@@ -136,4 +137,40 @@ fn frame_numbers_only_for_born_frames() {
         .collect();
     let unborn: Vec<_> = frame_rows.difference(&born).collect();
     assert!(unborn.is_empty(), "номера у нерождённых кадров: {} из {}", unborn.len(), frame_rows.len());
+}
+
+/// Правило 2: у каждого номера с токеном есть место в цепочке Майя → опыт → Сутра.
+/// Исключение — доменные якоря (точки ASHTI 101–108): решения, сущность они или
+/// разметка осей домена, пока нет (спека, раздел 5). Ловушка держит, чтобы вне
+/// цепочки не появилось ничего, кроме них.
+#[test]
+fn every_token_number_has_a_place_in_the_chain() {
+    use axiom_runtime::Place;
+    let engine = engine_after_run();
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    let mut outside: Vec<(u32, u16)> = Vec::new();
+    let mut seen = HashSet::new();
+    for d in engine.snapshot().domains {
+        for t in &d.tokens {
+            if !seen.insert(t.sutra_id) {
+                continue;
+            }
+            let place = engine.place_of(t.sutra_id);
+            *counts.entry(format!("{place:?}")).or_default() += 1;
+            if let Place::Elsewhere(dom) = place {
+                let is_anchor = matches!(
+                    engine.sutra_registry().source_of(t.sutra_id),
+                    Some((SourceKind::Anchor, _))
+                );
+                if !is_anchor {
+                    outside.push((t.sutra_id, dom));
+                }
+            }
+        }
+    }
+    eprintln!("места номеров: {counts:?}");
+    for (id, dom) in outside.iter().take(20) {
+        eprintln!("вне цепочки: номер {id} → {:?}, домен {dom}", engine.sutra_registry().source_of(*id));
+    }
+    assert!(outside.is_empty(), "номеров вне цепочки: {}", outside.len());
 }

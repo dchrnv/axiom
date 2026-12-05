@@ -155,6 +155,22 @@ impl Default for TickSchedule {
     }
 }
 
+/// Где живёт сущность (`AxiomEngine::place_of`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// Истина уровня.
+    Sutra,
+    /// Сложившийся след (домен 9).
+    Experience,
+    /// Увидели (домен 10); живёт до очистки Майи.
+    Maya,
+    /// Токен есть только в точке ASHTI — вне цепочки Майя → опыт → Сутра.
+    Elsewhere(u16),
+    /// Токена нет: номер — только имя (связь роли, дилемма, след напряжения)
+    /// или сущность отпущена.
+    Nowhere,
+}
+
 /// Отказ при загрузке якоря: домен полон (ремонт Сутры).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AnchorRefusal {
@@ -2095,6 +2111,30 @@ impl AxiomEngine {
             crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &self.sutra_registry);
 
         AnchorLoadReport { injected, refused }
+    }
+
+    /// Где живёт сущность с этим номером (одна сущность — один токен,
+    /// docs/specs/spec-one-token.md). Адрес не хранится, а вычисляется по тому,
+    /// где лежит токен номера, в порядке старшинства: Сутра → опыт → Майя.
+    /// Токены того же номера в других местах — взгляды.
+    pub fn place_of(&self, sutra_id: u32) -> Place {
+        let level = self.ashti.level_id();
+        let has = |d: u16| self.ashti.find_token_by_sutra_id(d, sutra_id).is_some();
+        if has(level * 100) {
+            return Place::Sutra;
+        }
+        if has(level * 100 + 9) {
+            return Place::Experience;
+        }
+        if has(level * 100 + 10) {
+            return Place::Maya;
+        }
+        for offset in 1..=8u16 {
+            if has(level * 100 + offset) {
+                return Place::Elsewhere(level * 100 + offset);
+            }
+        }
+        Place::Nowhere
     }
 
     /// Ёмкость домена Сутры текущего уровня (токенов).
