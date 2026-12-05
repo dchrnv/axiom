@@ -155,6 +155,22 @@ impl Default for TickSchedule {
     }
 }
 
+/// Отказ при загрузке якоря: домен полон (ремонт Сутры).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AnchorRefusal {
+    /// Домен, который отказал.
+    pub domain_id: u16,
+    /// Номер якоря из реестра Сутры.
+    pub sutra_id: u32,
+}
+
+/// Отчёт `inject_anchor_tokens`: сколько якорей вошло и какие получили отказ.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AnchorLoadReport {
+    pub injected: usize,
+    pub refused: Vec<AnchorRefusal>,
+}
+
 /// AxiomEngine — центральный оркестратор всех компонентов AXIOM.
 ///
 /// Содержит один уровень AshtiCore (11 доменов + Arbiter + Experience)
@@ -1913,9 +1929,11 @@ impl AxiomEngine {
     /// Якоря — конфигурационные объекты: mass=255, temperature=0, state=Locked.
     /// Проходят напрямую, минуя GUARDIAN и UCL-pipeline.
     ///
-    /// Возвращает число успешно инжектированных якорей.
-    pub fn inject_anchor_tokens(&mut self, anchor_set: &axiom_config::AnchorSet) -> usize {
+    /// Возвращает отчёт: сколько якорей вошло и какие получили отказ (домен полон).
+    /// Отказ не теряется молча — ремонт Сутры, docs/specs/spec-sutra-capacity.md.
+    pub fn inject_anchor_tokens(&mut self, anchor_set: &axiom_config::AnchorSet) -> AnchorLoadReport {
         let mut injected = 0usize;
+        let mut refused: Vec<AnchorRefusal> = Vec::new();
 
         // 1. Слоевые якоря → SUTRA(100). Осевые якоря не инжектируются (R3/N2).
         let sutra_id: u16 = self.ashti.level_id() * 100;
@@ -1928,8 +1946,11 @@ impl AxiomEngine {
             token.mass = 255;
             token.temperature = 0;
             token.state = axiom_core::STATE_LOCKED;
+            let refused_id = token.sutra_id;
             if self.ashti.inject_token(sutra_id, token).is_ok() {
                 injected += 1;
+            } else {
+                refused.push(AnchorRefusal { domain_id: sutra_id, sutra_id: refused_id });
             }
           }
         }
@@ -1946,8 +1967,11 @@ impl AxiomEngine {
                 token.mass = 255;
                 token.temperature = 0;
                 token.state = axiom_core::STATE_LOCKED;
+                let refused_id = token.sutra_id;
                 if self.ashti.inject_token(domain_id, token).is_ok() {
                     injected += 1;
+                } else {
+                    refused.push(AnchorRefusal { domain_id: domain_id, sutra_id: refused_id });
                 }
             }
         }
@@ -1965,8 +1989,11 @@ impl AxiomEngine {
                 token.mass = 200;
                 token.temperature = 0;
                 token.state = axiom_core::STATE_LOCKED;
+                let refused_id = token.sutra_id;
                 if self.ashti.inject_token(maya_id, token).is_ok() {
                     injected += 1;
+                } else {
+                    refused.push(AnchorRefusal { domain_id: maya_id, sutra_id: refused_id });
                 }
             }
         }
@@ -2010,8 +2037,11 @@ impl AxiomEngine {
                 token.mass = 80;
                 token.temperature = 15;
                 token.state = axiom_core::STATE_ACTIVE;
+                let refused_id = token.sutra_id;
                 if self.ashti.inject_token(sutra_id, token).is_ok() {
                     injected += 1;
+                } else {
+                    refused.push(AnchorRefusal { domain_id: sutra_id, sutra_id: refused_id });
                 }
                 // Регистрируем shell по стабильному anchor sutra_id
                 self.shell_registry.insert(anchor_sutra_id, anchor.shell);
@@ -2052,7 +2082,17 @@ impl AxiomEngine {
         self.subsystem_gravity_rules =
             crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &self.sutra_registry);
 
-        injected
+        AnchorLoadReport { injected, refused }
+    }
+
+    /// Ёмкость домена Сутры текущего уровня (токенов).
+    pub fn sutra_capacity(&self) -> usize {
+        let sutra_domain = self.ashti.level_id() * 100;
+        self.ashti
+            .index_of(sutra_domain)
+            .and_then(|i| self.ashti.state(i))
+            .map(|s| s.token_capacity())
+            .unwrap_or(0)
     }
 
     pub fn dream_scheduler_min_wake_ticks(&self) -> u32 {

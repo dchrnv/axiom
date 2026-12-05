@@ -18,7 +18,7 @@
 use crate::loader::ConfigError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 // ─── Основные структуры ──────────────────────────────────────────────────────
@@ -179,7 +179,9 @@ pub struct AnchorSet {
     /// Используются TextPerceptor как position fallback (Path 3): символьный уровень.
     pub crystal: Vec<Anchor>,
     /// Подсистемы знания: "writing" → примитивы письма, "mathematics" → мат. примитивы, ...
-    pub subsystems: HashMap<String, Vec<Anchor>>,
+    /// Упорядоченная карта: порядок чтения подсистем одинаков в каждом запуске
+    /// (ремонт Сутры, docs/specs/spec-sutra-capacity.md).
+    pub subsystems: BTreeMap<String, Vec<Anchor>>,
     /// Версии загруженных подсистем (V7-D1): "writing" → "1.0", ...
     pub subsystem_versions: HashMap<String, String>,
     /// Граф зависимостей и natural tensions подсистем (для DilemmaDetector).
@@ -197,7 +199,7 @@ impl AnchorSet {
             semantic_centers: Vec::new(),
             perceptual: Vec::new(),
             crystal: Vec::new(),
-            subsystems: HashMap::new(),
+            subsystems: BTreeMap::new(),
             subsystem_versions: HashMap::new(),
             subsystem_dependencies: crate::SubsystemDependencies::default(),
         }
@@ -485,8 +487,8 @@ impl AnchorSet {
     /// Возвращает (anchors_map, versions_map).
     fn load_subsystems(
         anchors_dir: &Path,
-    ) -> Result<(HashMap<String, Vec<Anchor>>, HashMap<String, String>), ConfigError> {
-        let mut result: HashMap<String, Vec<Anchor>> = HashMap::new();
+    ) -> Result<(BTreeMap<String, Vec<Anchor>>, HashMap<String, String>), ConfigError> {
+        let mut result: BTreeMap<String, Vec<Anchor>> = BTreeMap::new();
         let mut versions: HashMap<String, String> = HashMap::new();
         let skip = ["layers", "domains", "perceptual"];
 

@@ -45,7 +45,7 @@ membrane_state: 2
 
 created_at: 0
 last_update: 0
-token_capacity: 100
+token_capacity: 10000
 connection_capacity: 1000
 error_count: 0
 processing_state: 0

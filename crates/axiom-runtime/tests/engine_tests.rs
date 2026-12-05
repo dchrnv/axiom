@@ -310,7 +310,7 @@ fn test_unknown_opcode_returns_error() {
 fn test_inject_anchor_tokens_empty_set() {
     let mut engine = AxiomEngine::new();
     let set = axiom_config::AnchorSet::empty();
-    let n = engine.inject_anchor_tokens(&set);
+    let n = engine.inject_anchor_tokens(&set).injected;
     assert_eq!(n, 0);
 }
 
@@ -332,7 +332,7 @@ fn test_inject_anchor_tokens_axes_not_injected() {
     });
     let mut engine = AxiomEngine::new();
     let before = engine.token_count(100);
-    let n = engine.inject_anchor_tokens(&set);
+    let n = engine.inject_anchor_tokens(&set).injected;
     assert_eq!(n, 0, "axes are not injected after R3");
     assert_eq!(engine.token_count(100), before, "token count unchanged");
 }
@@ -354,7 +354,7 @@ fn test_inject_anchor_tokens_domain() {
     });
     let mut engine = AxiomEngine::new();
     let before = engine.token_count(101); // EXECUTION
-    let n = engine.inject_anchor_tokens(&set);
+    let n = engine.inject_anchor_tokens(&set).injected;
     assert_eq!(n, 1);
     assert_eq!(engine.token_count(101), before + 1);
 }

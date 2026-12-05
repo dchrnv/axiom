@@ -259,7 +259,7 @@ fn test_from_yaml_sutra() {
     assert_eq!(config.membrane_state, MEMBRANE_CLOSED);
     assert_eq!(config.temperature, 0.0);
     assert_eq!(config.permeability, 0);
-    assert_eq!(config.token_capacity, 100);
+    assert_eq!(config.token_capacity, 10000);
     assert_eq!(config.connection_capacity, 1000);
     assert!(config.validate().is_ok());
 }

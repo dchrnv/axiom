@@ -46,7 +46,7 @@ pub use broadcast::LastDreamSummary;
 #[cfg(feature = "adapters")]
 pub use broadcast::{ConnectionSnapshot, DomainDetailSnapshot, TokenSnapshot};
 pub use channel::{Channel, ChannelBatchResult};
-pub use engine::{domain_name, AxiomEngine, AxiomError, TickSchedule};
+pub use engine::{domain_name, AnchorLoadReport, AnchorRefusal, AxiomEngine, AxiomError, TickSchedule};
 pub use subsystem_gravity::SubsystemGravityRule;
 pub use gateway::Gateway;
 pub use guardian::{

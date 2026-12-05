@@ -361,7 +361,9 @@ impl DomainConfig {
         config.permeability = 0;
         config.membrane_state = 2; // CLOSED
 
-        config.token_capacity = 100;
+        // Ремонт Сутры: 130 якорей при старте + запас под кристаллы сна
+        // (docs/specs/spec-sutra-capacity.md). Было 100 — якоря не помещались.
+        config.token_capacity = 10_000;
         config.connection_capacity = 1000;
         config
     }

@@ -21,7 +21,7 @@ fn real_anchors() -> AnchorSet {
 
 fn engine_with_anchors() -> AxiomEngine {
     let mut engine = AxiomEngine::new();
-    let n = engine.inject_anchor_tokens(&real_anchors());
+    let n = engine.inject_anchor_tokens(&real_anchors()).injected;
     assert!(n > 0, "в config/ есть якоря");
     engine
 }
