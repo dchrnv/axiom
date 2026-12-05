@@ -5,7 +5,7 @@
 //
 //   cargo run -p axiom-stand -- check   связь с LM Studio, список моделей
 //   cargo run -p axiom-stand -- c       прогон C: модель отдельно
-//   cargo run --release -p axiom-stand -- a <файлы…> [--slow] [--per-tick N]
+//   cargo run --release -p axiom-stand -- a <файлы…> [--slow] [--per-tick N] [--idle N]
 //                                       прогон A: Аксиом на сырых корпусах
 
 use axiom_stand::*;
@@ -116,6 +116,10 @@ fn run_a() -> Result<(), String> {
     while i < args.len() {
         match args[i].as_str() {
             "--slow" => cfg.slow_path = true,
+            "--idle" => {
+                i += 1;
+                cfg.idle_ticks = args.get(i).and_then(|v| v.parse().ok()).ok_or("--idle N")?;
+            }
             "--per-tick" => {
                 i += 1;
                 cfg.nodes_per_tick = args.get(i).and_then(|v| v.parse().ok()).ok_or("--per-tick N")?;

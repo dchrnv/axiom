@@ -13,6 +13,11 @@ use std::time::Instant;
 /// Домен Сутры.
 const SUTRA: u16 = 100;
 
+/// Простой после подачи: три просмотра ткача кадров (просмотр раз в 20 тиков,
+/// кадр — группа связей, простоявшая 3 просмотра). Без него узоры конца корпуса
+/// не успевают стать кадрами, а малый корпус (MIDI, 40 тиков подачи) — ни один.
+pub const IDLE_TICKS: u32 = 60;
+
 /// Настройки прогона A.
 #[derive(Debug, Clone)]
 pub struct RunAConfig {
@@ -24,11 +29,13 @@ pub struct RunAConfig {
     pub slow_path: bool,
     /// Сколько тиков ждать после отказа, прежде чем бросить узел.
     pub max_wait_ticks: u32,
+    /// Тиков простоя после подачи, до сна перед выключением.
+    pub idle_ticks: u32,
 }
 
 impl Default for RunAConfig {
     fn default() -> Self {
-        Self { nodes_per_tick: 64, portions: 10, slow_path: false, max_wait_ticks: 10_000 }
+        Self { nodes_per_tick: 64, portions: 10, slow_path: false, max_wait_ticks: 10_000, idle_ticks: IDLE_TICKS }
     }
 }
 
@@ -199,6 +206,7 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
             port.tick(1);
         }
     }
+    port.tick(cfg.idle_ticks);
     cut(&port, chars + bad, &mut p_new, &mut p_first);
     let secs = started.elapsed().as_secs_f64();
 
@@ -238,11 +246,13 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
     }
     s += "- **Энкодер:** сито юникода — одна сущность на символ UTF-8, байт вне кодировки — отдельная сущность со своим местом.\n";
     s += &format!(
-        "- **Подача:** {} узлов на тик; путь — {}; ожидание после отказа — до {} тиков.\n",
+        "- **Подача:** {} узлов на тик; путь — {}; ожидание после отказа — до {} тиков; простой после подачи — {} тиков.\n",
         cfg.nodes_per_tick,
         if cfg.slow_path { "медленный (маршрутизация, ткач)" } else { "дверь (process_command)" },
-        cfg.max_wait_ticks
+        cfg.max_wait_ticks,
+        cfg.idle_ticks
     );
+    s += "- Число кадров ткача зависит от плотности подачи: кадр — группа связей Майи, простоявшая 3 просмотра; чем реже узлы, тем больше промежуточных состояний успевают стать кадрами. Сравнивать кадры можно только при одной плотности.\n";
     s += "- Каждый корпус — свежее ядро с якорями из `config/`. В конце — сон перед выключением.\n\n";
 
     s += "## Итог\n\n";
@@ -328,6 +338,18 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn idle_tail_lets_the_weaver_finish_a_small_corpus() {
+        let text = "ab cd ab cd ef ab ".repeat(40);
+        let frames = |idle| {
+            let cfg = RunAConfig { slow_path: true, idle_ticks: idle, ..Default::default() };
+            let port = Port::bare().with_slow_path(true);
+            run_corpus(port, "мал", text.as_bytes(), &cfg).frames()
+        };
+        assert_eq!(frames(0), 0, "подача короче трёх просмотров — кадров нет");
+        assert!(frames(IDLE_TICKS) > 0, "простой даёт ткачу досмотреть");
+    }
 
     #[test]
     fn run_a_counts_new_and_distinct_on_a_small_text() {
