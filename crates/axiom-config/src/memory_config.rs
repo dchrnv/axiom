@@ -22,6 +22,7 @@ pub enum BudgetSetting {
 /// Бюджет памяти и доли Сутры.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryConfig {
+    /// Бюджет: auto, off или число.
     pub budget: BudgetSetting,
     /// Доля бюджета под токены Сутры, %.
     pub sutra_tokens_pct: u8,
