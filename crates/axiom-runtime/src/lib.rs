@@ -68,7 +68,7 @@ pub use over_domain::{
 pub use over_domain::{FatigueSnapshot, FatigueTracker, FatigueWeights, IdleTracker};
 pub use over_domain::{FrameWeaver, FrameWeaverConfig, FrameWeaverStats};
 pub use result::{ProcessingPath, ProcessingResult};
-pub use receiving::Receiving;
+pub use receiving::{Fatigue, NoRoom, Receiving};
 pub use snapshot::{DomainSnapshot, EngineSnapshot};
 pub use sutra_registry::{
     RegistryFull, RestoreError, SharedSutraRegistry, SourceKind, SutraRegistry, SutraRow,

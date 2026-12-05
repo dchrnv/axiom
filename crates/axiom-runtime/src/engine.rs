@@ -20,7 +20,7 @@ use crate::over_domain::{
     WAVES_TICK_INTERVAL, WeaverId,
 };
 use crate::snapshot::{DomainSnapshot, EngineSnapshot};
-use crate::receiving::Receiving;
+use crate::receiving::{Fatigue, NoRoom, Receiving};
 use crate::sutra_registry::{SharedSutraRegistry, SourceKind, SutraRegistry};
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Event, Token, FLAG_ACTIVE};
@@ -78,6 +78,10 @@ pub mod error_codes {
     pub const CAPACITY_EXCEEDED: u16 = 1002;
     /// Недопустимый payload команды
     pub const INVALID_PAYLOAD: u16 = 1004;
+    /// Приёмная устала: запас последних 10 % — только под «безопасность»
+    pub const RECEIVING_TIRED: u16 = 1005;
+    /// Приёмная полна: новое не принимается
+    pub const RECEIVING_FULL: u16 = 1006;
     /// Arbiter не готов к обработке
     pub const ARBITER_NOT_READY: u16 = 2001;
     /// Нарушение правил CODEX Guardian
@@ -186,6 +190,8 @@ pub const LINK_PART_OF: u16 = 0x0600;
 struct AdmittedNode {
     token: Token,
     answer: (u32, u8),
+    /// Режим усталости приёмной после приёма (`Fatigue as u8`).
+    fatigue: u8,
 }
 
 /// Отказ при загрузке якоря: домен полон (ремонт Сутры).
@@ -446,6 +452,16 @@ impl AxiomEngine {
     /// Приёмная уровня: реестр номеров и сущности до сна.
     pub fn receiving(&self) -> &Receiving {
         &self.receiving
+    }
+
+    /// Режим усталости приёмной (по заполнению).
+    pub fn receiving_fatigue(&self) -> Fatigue {
+        self.receiving.fatigue()
+    }
+
+    /// Задать ёмкость приёмной.
+    pub fn set_receiving_capacity(&mut self, capacity: usize) {
+        self.receiving.set_capacity(capacity);
     }
 
     /// Очистка Майи: (отпущено в последний раз, отпущено всего).
@@ -830,7 +846,7 @@ impl AxiomEngine {
                 match self.admit_node(cmd) {
                     Ok(admitted) => {
                         let t = admitted.token;
-                        (t, t.last_event_id, t.mass.max(50), t.temperature, t.domain_id, Some(admitted.answer))
+                        (t, t.last_event_id, t.mass.max(50), t.temperature, t.domain_id, Some((admitted.answer.0, admitted.answer.1, admitted.fatigue)))
                     }
                     Err(refusal) => return ProcessingResult::from_ucl(refusal),
                 }
@@ -868,8 +884,8 @@ impl AxiomEngine {
 
             let mut ucl_result =
                 make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1);
-            if let Some((id, flag)) = answer {
-                write_node_answer(&mut ucl_result, id, flag);
+            if let Some((id, flag, fatigue)) = answer {
+                write_node_answer(&mut ucl_result, id, flag, fatigue);
             }
             let routing = orchestrator::route_token(self, token);
 
@@ -1019,7 +1035,7 @@ impl AxiomEngine {
         let t = admitted.token;
         self.place_maya_view(t.sutra_id, t.position, t.mass.max(50), t.temperature, t.last_event_id);
         let mut result = make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1);
-        write_node_answer(&mut result, admitted.answer.0, admitted.answer.1);
+        write_node_answer(&mut result, admitted.answer.0, admitted.answer.1, admitted.fatigue);
         result
     }
 
@@ -1030,7 +1046,12 @@ impl AxiomEngine {
     fn admit_node(&mut self, cmd: &UclCommand) -> Result<AdmittedNode, UclResult> {
         use axiom_ucl::{node_answer, node_flags, node_kind};
         let p = read_inject_node_payload(&cmd.payload);
-        let refuse = |code: u16| make_result(cmd.command_id, CommandStatus::SystemError, code, 0);
+        let fatigue_now = self.receiving.fatigue() as u8;
+        let refuse = |code: u16| {
+            let mut r = make_result(cmd.command_id, CommandStatus::SystemError, code, 0);
+            r.reserved[5] = fatigue_now;
+            r
+        };
         // Внутренние виды (якорь, кадр, дилемма, след, конец связи роли) снаружи не принимаются:
         // номера им выдаёт приёмная по просьбе ядра, а не по слову извне.
         let kind = match p.kind {
@@ -1048,7 +1069,19 @@ impl AxiomEngine {
             return Err(refuse(error_codes::DOMAIN_NOT_FOUND));
         }
 
-        let known = self.receiving.registry.get(kind, p.key).is_some();
+        let existing = self.receiving.registry.get(kind, p.key);
+        let known = existing.is_some();
+        // Место занимает только сущность, которой нет ни в Сутре, ни в приёмной.
+        // Отказ — до выдачи номера: номер без места не появляется.
+        let takes_room = existing.is_none_or(|id| !self.place_is_sutra(id) && !self.receiving.holds(id));
+        if takes_room {
+            if let Err(no_room) = self.receiving.room_for(p.flags & node_flags::SAFETY != 0) {
+                return Err(refuse(match no_room {
+                    NoRoom::Tired => error_codes::RECEIVING_TIRED,
+                    NoRoom::Full => error_codes::RECEIVING_FULL,
+                }));
+            }
+        }
         let id = self.receiving.number(kind, p.key);
         let event_id = self.next_event_id();
         let hint = (p.flags & node_flags::HAS_POSITION != 0).then_some(p.position);
@@ -1090,7 +1123,7 @@ impl AxiomEngine {
         }
 
         let flag = if known { node_answer::KNOWN } else { node_answer::NEW };
-        Ok(AdmittedNode { token, answer: (id, flag) })
+        Ok(AdmittedNode { token, answer: (id, flag), fatigue: self.receiving.fatigue() as u8 })
     }
 
     /// Связь «часть → узел» на экране Майи (тип 0x06 — меронимия, архив
@@ -1595,9 +1628,13 @@ impl AxiomEngine {
         }
         self.over_domain_components = components;
 
-        // FrameWeaver
+        // FrameWeaver. В запасе приёмной (90 % и выше) ткач нового не берёт:
+        // рождение кадра — новая сущность в приёмной (spec-receiving.md §6).
         let fw_interval = self.frame_weaver.on_tick_interval();
-        if fw_interval > 0 && t.is_multiple_of(fw_interval as u64) {
+        if fw_interval > 0
+            && t.is_multiple_of(fw_interval as u64)
+            && self.receiving.fatigue() < Fatigue::Reserve
+        {
             let before = self.frame_weaver.stats.crystallizations_approved;
             let _ = self.frame_weaver.on_tick(t, &self.ashti);
             if self.frame_weaver.stats.crystallizations_approved > before {
@@ -2531,9 +2568,10 @@ fn build_thread_pool(worker_count: usize) -> rayon::ThreadPool {
 }
 
 /// Номер и признак «новый / уже был» — в резерв ответа (`axiom_ucl::node_answer`).
-fn write_node_answer(result: &mut UclResult, sutra_id: u32, flag: u8) {
+fn write_node_answer(result: &mut UclResult, sutra_id: u32, flag: u8, fatigue: u8) {
     result.reserved[0..4].copy_from_slice(&sutra_id.to_le_bytes());
     result.reserved[4] = flag;
+    result.reserved[5] = fatigue;
 }
 
 /// Масса узла из счётчика энкодера: 50 + счётчик, не больше 255.

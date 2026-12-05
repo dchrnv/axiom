@@ -265,6 +265,24 @@ pub mod node_answer {
     pub fn read(reserved: &[u8; 7]) -> (u32, u8) {
         (u32::from_le_bytes([reserved[0], reserved[1], reserved[2], reserved[3]]), reserved[4])
     }
+
+    /// Режим усталости приёмной из резерва ответа (байт 5; `fatigue::*`).
+    /// Ставится и в ответе, и в отказе.
+    pub fn fatigue(reserved: &[u8; 7]) -> u8 {
+        reserved[5]
+    }
+}
+
+/// Режим усталости приёмной в ответе двери (docs/specs/spec-receiving.md, §6).
+pub mod fatigue {
+    /// До 60 %.
+    pub const RESTED: u8 = 0;
+    /// 60–80 %: «устаю».
+    pub const TIRED: u8 = 1;
+    /// 80–90 %: «хочу спать».
+    pub const SLEEPY: u8 = 2;
+    /// 90 % и выше: новое — только с пометкой «безопасность».
+    pub const RESERVE: u8 = 3;
 }
 
 /// Payload для BondTokens (2003) — создать Connection между двумя токенами.

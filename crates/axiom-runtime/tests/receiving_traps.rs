@@ -9,7 +9,7 @@
 // `InjectToken` остаётся для внутренних нужд.
 
 use axiom_config::AnchorSet;
-use axiom_runtime::{AxiomEngine, Place};
+use axiom_runtime::{AxiomEngine, Fatigue, Place};
 use axiom_ucl::{node_answer, node_kind, InjectNodePayload, OpCode, UclCommand};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -291,4 +291,60 @@ fn maya_cleanup_releases_unattended_views_not_entities() {
         1,
         "один взгляд на номер"
     );
+}
+
+/// Узел с пометкой «безопасность».
+fn safety_node(key: u64) -> UclCommand {
+    let mut cmd = node(key);
+    cmd.payload[3] |= axiom_ucl::node_flags::SAFETY; // байт флагов (spec-port §5)
+    cmd
+}
+
+/// Усталость (spec-receiving §6): режим растёт с заполнением, запас последних 10 % —
+/// только под «безопасность», отказ — до выдачи номера, знакомое проходит всегда.
+#[test]
+fn tired_receiving_keeps_the_last_tenth_for_safety() {
+    use axiom_ucl::fatigue;
+    let mut engine = AxiomEngine::new();
+    engine.set_receiving_capacity(10);
+    let mut modes = Vec::new();
+    for k in 1..=9u64 {
+        let r = engine.process_command(&node(k));
+        assert_eq!(r.error_code, 0, "узел {k} принят");
+        modes.push(node_answer::fatigue(&r.reserved));
+    }
+    use fatigue::*;
+    assert_eq!(modes, vec![RESTED, RESTED, RESTED, RESTED, RESTED, TIRED, TIRED, SLEEPY, RESERVE]);
+    assert_eq!(engine.receiving_fatigue(), Fatigue::Reserve);
+
+    let numbers = engine.receiving().registry().len();
+    let r = engine.process_command(&node(10));
+    assert_eq!(r.error_code, 1005, "обычное новое в запасе — «устал»");
+    assert_eq!(node_answer::fatigue(&r.reserved), RESERVE, "отказ сообщает режим");
+    assert_eq!(engine.receiving().registry().len(), numbers, "номер не выдан");
+
+    let r = engine.process_command(&node(3));
+    assert_eq!((r.error_code, node_answer::read(&r.reserved).1), (0, node_answer::KNOWN), "знакомое проходит");
+
+    let r = engine.process_command(&safety_node(10));
+    assert_eq!((r.error_code, node_answer::read(&r.reserved).1), (0, node_answer::NEW), "безопасность — в запас");
+    let r = engine.process_command(&safety_node(11));
+    assert_eq!(r.error_code, 1006, "полная приёмная не берёт и безопасность");
+    assert_eq!(engine.receiving().len(), 10);
+}
+
+/// В запасе приёмной фоновые процессы нового не берут: ткач не рождает кадры.
+/// Без запрета 20 000 тиков простоя после прогона через `InjectToken` растят
+/// приёмную 40 → 80 (после прогона через дверь кадры не растут и без запрета).
+#[test]
+fn background_takes_nothing_new_in_reserve() {
+    let mut engine = engine_after_run();
+    let before = engine.receiving().len();
+    engine.set_receiving_capacity(before + 1); // заполнение выше 90 %
+    assert_eq!(engine.receiving_fatigue(), Fatigue::Reserve);
+    let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
+    for _ in 0..20_000 {
+        engine.process_command(&tick);
+    }
+    assert_eq!(engine.receiving().len(), before, "в запасе приёмная не растёт");
 }

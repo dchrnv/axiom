@@ -9,8 +9,38 @@ use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 use axiom_core::Token;
 use std::collections::BTreeMap;
 
+/// Ёмкость приёмной по умолчанию — столько же, сколько мест у горячей Сутры
+/// (`spec-sutra-capacity.md`). [предложение] Позже — от бюджета памяти.
+pub const DEFAULT_CAPACITY: usize = 10_000;
+
+/// Режим усталости — по заполнению приёмной (`spec-receiving.md` §6).
+/// Знакомое места не занимает и на режим не влияет.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum Fatigue {
+    /// До 60 %: без изменений.
+    Rested = 0,
+    /// 60–80 %: порт сообщает «устаю».
+    Tired = 1,
+    /// 80–90 %: порт сообщает «хочу спать».
+    Sleepy = 2,
+    /// 90 % и выше — запас: новое только с пометкой «безопасность»; фоновые
+    /// процессы нового не берут. В таблице спеки — «засыпание» (сон при первом
+    /// простое) и «аварийный» (простоя нет); пока сна нет, разницы в коде нет.
+    Reserve = 3,
+}
+
+/// Почему приёмная не берёт новое.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoRoom {
+    /// Запас последних 10 % — только под «безопасность».
+    Tired,
+    /// Мест нет совсем.
+    Full,
+}
+
 /// Приёмная уровня.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Receiving {
     /// Реестр уровня: (вид, ключ) → номер. Общая ссылка роздана тем, кто рождает
     /// номера внутри (ткач, дилеммы, волны).
@@ -22,12 +52,62 @@ pub struct Receiving {
     /// повторов). Состав принадлежит сущности, а не домену: до сна он здесь,
     /// после сна — связями в Сутре.
     parts: BTreeMap<u32, Vec<u32>>,
+    /// Ёмкость: сколько сущностей держит до сна.
+    capacity: usize,
+}
+
+impl Default for Receiving {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Receiving {
-    /// Пустая приёмная со своим реестром.
+    /// Пустая приёмная со своим реестром и ёмкостью по умолчанию.
     pub fn new() -> Self {
-        Self { registry: SharedSutraRegistry::new(), novices: BTreeMap::new(), parts: BTreeMap::new() }
+        Self {
+            registry: SharedSutraRegistry::new(),
+            novices: BTreeMap::new(),
+            parts: BTreeMap::new(),
+            capacity: DEFAULT_CAPACITY,
+        }
+    }
+
+    /// Ёмкость приёмной.
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
+
+    /// Задать ёмкость. Уже принятые сущности остаются, даже если их больше.
+    pub fn set_capacity(&mut self, capacity: usize) {
+        self.capacity = capacity;
+    }
+
+    /// Режим усталости по заполнению: 60 / 80 / 90 %.
+    pub fn fatigue(&self) -> Fatigue {
+        let used = self.novices.len().saturating_mul(100);
+        let cap = self.capacity;
+        if used >= cap.saturating_mul(90) {
+            Fatigue::Reserve
+        } else if used >= cap.saturating_mul(80) {
+            Fatigue::Sleepy
+        } else if used >= cap.saturating_mul(60) {
+            Fatigue::Tired
+        } else {
+            Fatigue::Rested
+        }
+    }
+
+    /// Есть ли место для новой сущности. Последние 10 % — только под
+    /// «безопасность»; полная приёмная не берёт ничего.
+    pub fn room_for(&self, safety: bool) -> Result<(), NoRoom> {
+        if self.novices.len() >= self.capacity {
+            return Err(NoRoom::Full);
+        }
+        if self.fatigue() == Fatigue::Reserve && !safety {
+            return Err(NoRoom::Tired);
+        }
+        Ok(())
     }
 
     /// Реестр уровня (общая ссылка).
@@ -194,5 +274,32 @@ mod tests {
         assert_eq!(r.number(SourceKind::Frame, 42), a, "тот же источник — тот же номер");
         let handle = r.registry().clone();
         assert_eq!(handle.register(SourceKind::Frame, 42), a, "ссылка — тот же реестр");
+    }
+
+    #[test]
+    fn fatigue_follows_the_fill() {
+        let mut r = Receiving::new();
+        r.set_capacity(10);
+        let mut seen = Vec::new();
+        for id in 1..=10u32 {
+            r.admit(Token::new(id, 109, [0, 0, 0], id as u64));
+            seen.push(r.fatigue());
+        }
+        use Fatigue::*;
+        assert_eq!(seen, vec![Rested, Rested, Rested, Rested, Rested, Tired, Tired, Sleepy, Reserve, Reserve]);
+    }
+
+    #[test]
+    fn last_tenth_is_kept_for_safety() {
+        let mut r = Receiving::new();
+        r.set_capacity(10);
+        for id in 1..=9u32 {
+            assert_eq!(r.room_for(false), Ok(()));
+            r.admit(Token::new(id, 109, [0, 0, 0], id as u64));
+        }
+        assert_eq!(r.room_for(false), Err(NoRoom::Tired), "запас — не для обычного");
+        assert_eq!(r.room_for(true), Ok(()), "запас — для безопасности");
+        r.admit(Token::new(10, 109, [0, 0, 0], 10));
+        assert_eq!(r.room_for(true), Err(NoRoom::Full), "полная не берёт ничего");
     }
 }
