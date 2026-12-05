@@ -108,8 +108,9 @@ pub fn scan_unfinished(fw: &FrameWeaver, causal_time: u64) -> Vec<Impulse> {
         let stab_part = (candidate.stability_count / 2).min(55) as u8;
         let strength = conf_part.saturating_add(stab_part);
 
-        // anchor_id кандидата (proposed sutra_id).
-        let anchor_id = fw.proposed_id_from_lineage_hash(candidate.lineage_hash);
+        // Номер кадра, если он уже родился; у нерождённого номера нет (0 — импульс
+        // не превращается в команду: усиливать в опыте пока нечего).
+        let anchor_id = fw.born_id_from_lineage_hash(candidate.lineage_hash).unwrap_or(0);
 
         impulses.push(Impulse::new(
             ImpulseSource::Unfinished,

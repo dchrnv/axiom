@@ -178,7 +178,8 @@ fn frames_get_ids_from_engine_registry_even_with_replaced_weaver() {
         );
     }
 
-    // развёртка: копия кадра в LOGIC — свой номер, тоже из реестра
+    // развёртка: в LOGIC — взгляд того же кадра, номер тот же
+    // (одна сущность — один токен, docs/specs/spec-one-token.md, правило 5)
     for p in [10u32, 20, 30] {
         if engine.ashti.find_token_by_sutra_id(EXPERIENCE_ID, p).is_none() {
             engine
@@ -197,7 +198,7 @@ fn frames_get_ids_from_engine_registry_even_with_replaced_weaver() {
     assert!(engine.process_command(&cmd).is_success());
     let copies = frame_anchor_ids(&engine, LOGIC_ID);
     assert_eq!(copies.len(), 1);
-    assert_ne!(copies[0], anchors[0], "копия в другом домене — свой номер");
+    assert_eq!(copies[0], anchors[0], "взгляд в другом домене — номер той же сущности");
     assert!(matches!(
         engine.sutra_registry().source_of(copies[0]),
         Some((SourceKind::Frame, _))

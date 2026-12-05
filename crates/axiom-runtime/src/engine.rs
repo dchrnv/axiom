@@ -259,7 +259,8 @@ pub struct AxiomEngine {
     pub subsystem_shell_templates: HashMap<SubsystemId, [u8; 8]>,
     /// Окно совместной активации: sutra_id → тик последнего участия в Frame-кандидате.
     /// Используется для приоритизации DreamProposal (temporal co-activation).
-    pub(crate) co_activation_window: HashMap<u32, u64>,
+    /// lineage_hash кандидата кадра → последний тик активности.
+    pub(crate) co_activation_window: HashMap<u64, u64>,
     /// H1+H2: кандидаты в новые подсистемы (обнаруживаются в DREAM Phase).
     pub subsystem_candidate_store: SubsystemCandidateStore,
     /// Sensorium V1.0 — полный внутренний срез системы. Тикает последним.
@@ -1137,16 +1138,22 @@ impl AxiomEngine {
             }
         };
 
-        // Создать копию анкера в target_domain
+        // Взгляд того же кадра в target_domain: номер сущности не меняется
+        // (одна сущность — один токен, docs/specs/spec-one-token.md, правило 5).
+        // В домене не больше одного взгляда на номер (правило 3): повторная развёртка
+        // в тот же домен ничего не добавляет.
+        let new_anchor_id = restored.anchor.sutra_id;
+        let already_there = self
+            .ashti
+            .index_of(target_domain)
+            .and_then(|i| self.ashti.state(i))
+            .is_some_and(|st| st.tokens.iter().any(|t| t.sutra_id == new_anchor_id));
+        if already_there {
+            return make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 0);
+        }
+
         let event_id = self.next_event_id();
-        // AXMONE КТ1 3б: копия кадра в другом домене — свой номер из реестра
-        // (вид Frame, ключ — lineage_hash, смешанный с доменом, как было в формуле).
-        let new_anchor_id = self.sutra_id(
-            SourceKind::Frame,
-            crate::sutra_ids::unfold_copy_key(restored.anchor.lineage_hash, target_domain),
-        );
         let mut new_anchor = restored.anchor;
-        new_anchor.sutra_id = new_anchor_id;
         new_anchor.domain_id = target_domain;
         new_anchor.last_event_id = event_id;
 
@@ -1337,8 +1344,8 @@ impl AxiomEngine {
                 let _ = self.process_command(&fw_cmd);
             }
             // Обновить окно совместной активации: текущие кандидаты → последний активный тик
-            for id in self.frame_weaver.active_candidate_anchor_ids() {
-                self.co_activation_window.insert(id, t);
+            for lineage in self.frame_weaver.active_candidate_lineages() {
+                self.co_activation_window.insert(lineage, t);
             }
             // GC: удалить записи старше 500 тиков
             self.co_activation_window.retain(|_, &mut last| t.saturating_sub(last) < 500);
@@ -1531,7 +1538,12 @@ impl AxiomEngine {
         for mut p in proposals {
             // Приоритет +20 если anchor недавно (< 200 тиков) участвовал в Frame-кандидате
             if let DreamProposalKind::Promotion { anchor_id, .. } = &p.kind {
-                if let Some(&last_active) = self.co_activation_window.get(anchor_id) {
+                // окно — по lineage_hash кадра: номер у кандидата появляется только при рождении
+                let lineage = match self.sutra_registry.source_of(*anchor_id) {
+                    Some((SourceKind::Frame, key)) => Some(key),
+                    _ => None,
+                };
+                if let Some(&last_active) = lineage.and_then(|l| self.co_activation_window.get(&l)) {
                     if tick_now.saturating_sub(last_active) < 200 {
                         p.priority = p.priority.saturating_add(20);
                     }

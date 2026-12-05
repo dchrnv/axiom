@@ -77,12 +77,6 @@ pub(crate) fn role_point_key(domain_id: u16, pos: [i16; 3]) -> u64 {
         | (pos[2] as u16 as u64)
 }
 
-/// Ключ копии кадра при развёртке в другой домен (`UnfoldFrame`, вид `Frame`):
-/// lineage_hash кадра, смешанный с номером домена — у копии в каждом домене свой номер.
-pub(crate) fn unfold_copy_key(lineage_hash: u64, target_domain: u16) -> u64 {
-    lineage_hash ^ (target_domain as u64).wrapping_mul(0x9e3779b97f4a7c15)
-}
-
 #[cfg(test)]
 mod fnv_tests {
     use super::{fnv1a64, Fnv1a};
@@ -157,7 +151,6 @@ mod kt1_trap {
         let (kind, key) = match source {
             "anchor" => (SourceKind::Anchor, anchor_key("subsystem", &subsystem_anchor(i))),
             "frame" => (SourceKind::Frame, h),
-            "unfold" => (SourceKind::Frame, unfold_copy_key(h, 101 + (i % 8) as u16)),
             "dilemma_a" => (SourceKind::Dilemma, dilemma_key(h, b'A')),
             "dilemma_b" => (SourceKind::Dilemma, dilemma_key(h, b'B')),
             "dilemma_c" => (SourceKind::Dilemma, dilemma_key(h, b'C')),
@@ -176,8 +169,8 @@ mod kt1_trap {
         reg.register(kind, key)
     }
 
-    const SOURCES: [&str; 10] = [
-        "anchor", "frame", "unfold", "dilemma_a", "dilemma_b", "dilemma_c", "resolved",
+    const SOURCES: [&str; 9] = [
+        "anchor", "frame", "dilemma_a", "dilemma_b", "dilemma_c", "resolved",
         "tension", "role_link", "event",
     ];
 

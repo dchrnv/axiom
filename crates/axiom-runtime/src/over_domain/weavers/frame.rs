@@ -17,7 +17,7 @@ use std::collections::HashSet;
 
 use axiom_core::{
     Connection, Token, FLAG_ACTIVE, FRAME_CATEGORY_MASK, FRAME_CATEGORY_SYNTAX, STATE_ACTIVE,
-    STATE_LOCKED, TOKEN_FLAG_FRAME_ANCHOR, TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE,
+    TOKEN_FLAG_FRAME_ANCHOR, TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE,
 };
 use axiom_domain::{AshtiCore, DomainState};
 use axiom_experience::FrameComposition;
@@ -467,23 +467,21 @@ impl FrameWeaver {
     }
 
     /// Derived anchor IDs of all currently active Frame candidates.
-    /// Equivalent to what their EXPERIENCE tokens will receive on crystallization.
-    /// Used by AxiomEngine to maintain co_activation_window for DreamProposal priority.
     /// Итератор по всем активным Frame-кандидатам (для Waves Source C).
     pub fn iter_candidates(&self) -> impl Iterator<Item = &FrameCandidate> {
         self.candidates.values()
     }
 
-    /// Вычислить предполагаемый anchor sutra_id из lineage_hash кандидата (для Waves).
-    pub fn proposed_id_from_lineage_hash(&self, hash: u64) -> u32 {
-        self.proposed_id_from_hash(hash)
+    /// Номер кадра с этим lineage_hash, если кадр уже родился (для Waves).
+    /// Не выдаёт номер: номер появляется только у родившегося кадра
+    /// (одна сущность — один токен, docs/specs/spec-one-token.md, ход, шаг 5).
+    pub fn born_id_from_lineage_hash(&self, hash: u64) -> Option<u32> {
+        self.sutra.get(SourceKind::Frame, hash)
     }
 
-    pub fn active_candidate_anchor_ids(&self) -> Vec<u32> {
-        self.candidates
-            .values()
-            .map(|c| self.proposed_id_from_hash(c.lineage_hash))
-            .collect()
+    /// lineage_hash всех активных кандидатов (окно совместной активации в движке).
+    pub fn active_candidate_lineages(&self) -> Vec<u64> {
+        self.candidates.values().map(|c| c.lineage_hash).collect()
     }
 
     /// Average shell_similarity across all active Frame candidates.
@@ -771,55 +769,6 @@ impl FrameWeaver {
         UclCommand::new(OpCode::ReinforceFrame, 0, 8, 0).with_payload(&payload)
     }
 
-    #[allow(dead_code)]
-    fn build_promotion_commands(
-        &self,
-        candidate: &FrameCandidate,
-        experience_anchor_id: u32,
-        sutra_domain: u16,
-    ) -> Vec<UclCommand> {
-        // Новый уникальный ID для SUTRA-анкера (отличается от EXPERIENCE-анкера)
-        let proposed_sutra_id =
-            self.proposed_id_from_hash(candidate.lineage_hash.wrapping_add(0xDEAD_BEEF_0000_0000));
-
-        let anchor_payload = InjectFrameAnchorPayload {
-            lineage_hash: candidate.lineage_hash,
-            proposed_sutra_id,
-            target_domain_id: sutra_domain,
-            type_flags: TOKEN_FLAG_FRAME_ANCHOR
-                | TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE
-                | candidate.category,
-            position: candidate.anchor_position,
-            state: STATE_LOCKED,
-            mass: (candidate.participants.len() as u8).saturating_mul(32),
-            temperature: 255,
-            valence: 0,
-            reserved: [0; 22],
-        };
-
-        let anchor_cmd = UclCommand::new(OpCode::InjectToken, 0, 15, ucl_flags::FRAME_ANCHOR)
-            .with_payload(&anchor_payload);
-
-        let mut cmds = vec![anchor_cmd];
-
-        for participant in &candidate.participants {
-            let bond_payload = BondTokensPayload {
-                source_id: proposed_sutra_id,
-                target_id: participant.sutra_id,
-                domain_id: sutra_domain,
-                link_type: participant.role_link_type,
-                strength: 1.0,
-                conn_flags: 0,
-                origin_domain: participant.origin_domain_id,
-                role_id: participant.role_link_type,
-                reserved: [0; 24],
-            };
-            cmds.push(UclCommand::new(OpCode::BondTokens, 0, 15, 0).with_payload(&bond_payload));
-        }
-
-        let _ = experience_anchor_id; // оригинал в EXPERIENCE не трогается
-        cmds
-    }
 
     /// Проверить кандидата на выполнение правил кристаллизации.
     /// Возвращает RuleAction с наибольшим priority.
