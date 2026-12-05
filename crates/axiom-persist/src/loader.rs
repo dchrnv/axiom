@@ -4,8 +4,8 @@
 // MemoryLoader — десериализация состояния Engine с диска.
 
 use crate::error::PersistError;
-use crate::format::{StoredEngineState, StoredTrace};
-use crate::manifest::MemoryManifest;
+use crate::format::{StoredEngineState, StoredEngineStateV2, StoredTrace};
+use crate::manifest::{MemoryManifest, FORMAT_VERSION_V2};
 use axiom_runtime::AxiomEngine;
 use std::path::Path;
 
@@ -45,9 +45,17 @@ pub fn load(dir: &Path) -> Result<LoadResult, PersistError> {
         return Err(PersistError::NotFound(state_path.display().to_string()));
     }
     let bytes = std::fs::read(&state_path)?;
-    let (state, _): (StoredEngineState, _) =
-        bincode::serde::decode_from_slice(&bytes, bincode::config::standard())
-            .map_err(|e| PersistError::Decode(e.to_string()))?;
+    let state: StoredEngineState = if manifest.version == FORMAT_VERSION_V2 {
+        let (v2, _): (StoredEngineStateV2, _) =
+            bincode::serde::decode_from_slice(&bytes, bincode::config::standard())
+                .map_err(|e| PersistError::Decode(e.to_string()))?;
+        StoredEngineState::from_v2(v2)
+    } else {
+        let (v3, _): (StoredEngineState, _) =
+            bincode::serde::decode_from_slice(&bytes, bincode::config::standard())
+                .map_err(|e| PersistError::Decode(e.to_string()))?;
+        v3
+    };
 
     // 3. Восстановить токены/связи через EngineSnapshot.
     // Строки реестра Сутры проверяются до восстановления: испорченный файл — ошибка
@@ -135,6 +143,7 @@ fn state_to_snapshot(state: &StoredEngineState) -> axiom_runtime::EngineSnapshot
         tick_count: state.tick_count,
         created_at: 0,
         sutra_rows: state.sutra_rows.clone(),
+        receiving: state.receiving.clone(),
     }
 }
 

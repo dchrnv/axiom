@@ -105,6 +105,7 @@ pub fn save(
         octant_weights,
         activity_trace,
         sutra_rows: snapshot.sutra_rows.clone(),
+        receiving: snapshot.receiving.clone(),
     };
 
     // Атомарная запись engine_state.bin:

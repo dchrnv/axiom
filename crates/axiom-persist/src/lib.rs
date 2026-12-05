@@ -23,5 +23,5 @@ pub use exchange::{
     ImportReport,
 };
 pub use loader::{load, LoadResult, IMPORT_WEIGHT_FACTOR};
-pub use manifest::{ManifestContents, MemoryManifest, FORMAT_VERSION};
+pub use manifest::{ManifestContents, MemoryManifest, FORMAT_VERSION, FORMAT_VERSION_V2};
 pub use writer::{save, WriteOptions};

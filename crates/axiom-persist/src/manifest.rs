@@ -13,7 +13,12 @@ use std::path::Path;
 /// Текущая версия формата хранилища.
 /// v2 (AXMONE КТ1): в состоянии движка появились строки реестра Сутры; номера токенов
 /// выдаёт реестр. Файлы v1 не загружаются — их номера выданы по старым формулам.
-pub const FORMAT_VERSION: &str = "axiom-memory-v2";
+/// v3 (AXMONE, приёмная): в состоянии движка появились сущности приёмной.
+/// Файлы v2 читаются с переводом (`StoredEngineState::from_v2`).
+pub const FORMAT_VERSION: &str = "axiom-memory-v3";
+
+/// Прежняя версия, которая ещё читается.
+pub const FORMAT_VERSION_V2: &str = "axiom-memory-v2";
 
 /// Статистика содержимого хранилища.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -36,7 +41,7 @@ pub struct ManifestContents {
 /// Если manifest отсутствует или повреждён → загрузка невозможна → чистый старт.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MemoryManifest {
-    /// Версия формата ("axiom-memory-v2")
+    /// Версия формата ("axiom-memory-v3"; "axiom-memory-v2" читается с переводом)
     pub version: String,
     /// Дата создания хранилища (ISO 8601, human-readable)
     pub created_at: String,
@@ -93,7 +98,7 @@ impl MemoryManifest {
         let manifest: Self = serde_yaml::from_str(&content)
             .map_err(|e| PersistError::CorruptManifest(e.to_string()))?;
 
-        if manifest.version != FORMAT_VERSION {
+        if manifest.version != FORMAT_VERSION && manifest.version != FORMAT_VERSION_V2 {
             return Err(PersistError::VersionMismatch {
                 expected: FORMAT_VERSION,
                 found: manifest.version.clone(),

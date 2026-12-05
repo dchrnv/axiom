@@ -20,6 +20,7 @@ use crate::over_domain::{
     WAVES_TICK_INTERVAL, WeaverId,
 };
 use crate::snapshot::{DomainSnapshot, EngineSnapshot};
+use crate::receiving::Receiving;
 use crate::sutra_registry::{SharedSutraRegistry, SourceKind, SutraRegistry};
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Event, Token, FLAG_ACTIVE};
@@ -160,6 +161,8 @@ impl Default for TickSchedule {
 pub enum Place {
     /// Истина уровня.
     Sutra,
+    /// Новое до сна: сущность в приёмной (docs/specs/spec-receiving.md).
+    Receiving,
     /// Сложившийся след (домен 9).
     Experience,
     /// Увидели (домен 10); живёт до очистки Майи.
@@ -207,7 +210,8 @@ pub struct AxiomEngine {
     /// Глобальный COM-счётчик: монотонный источник event_id
     pub com_next_id: u64,
     /// Реестр Сутры уровня — единственное место выдачи sutra_id (AXMONE КТ1).
-    sutra_registry: SharedSutraRegistry,
+    /// Приёмная уровня: реестр номеров и сущности до сна (docs/specs/spec-receiving.md).
+    receiving: Receiving,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -330,7 +334,7 @@ impl AxiomEngine {
             guardian: Guardian::new(genome),
             pending_events: Vec::new(),
             com_next_id: 1,
-            sutra_registry: SharedSutraRegistry::new(),
+            receiving: Receiving::new(),
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -373,8 +377,8 @@ impl AxiomEngine {
     /// Раздать общую ссылку на реестр Сутры тем, кто выдаёт номера при создании
     /// команд (AXMONE КТ1, шаг 3б): ткачу кадров и распознавателю контекста (дилеммы).
     fn wire_sutra_registry(&mut self) {
-        self.frame_weaver.set_sutra_registry(self.sutra_registry.clone());
-        self.context_recognizer.set_sutra_registry(self.sutra_registry.clone());
+        self.frame_weaver.set_sutra_registry(self.receiving.registry.clone());
+        self.context_recognizer.set_sutra_registry(self.receiving.registry.clone());
     }
 
     /// `frame_weaver` и `context_recognizer` — открытые поля, их можно подменить снаружи
@@ -382,8 +386,8 @@ impl AxiomEngine {
     /// и повёл бы номера отдельным счётом. Поэтому перед каждой командой — проверка
     /// (два сравнения указателей) и переподключение при расхождении.
     fn ensure_sutra_wiring(&mut self) {
-        if !self.frame_weaver.uses_sutra_registry(&self.sutra_registry)
-            || !self.context_recognizer.uses_sutra_registry(&self.sutra_registry)
+        if !self.frame_weaver.uses_sutra_registry(&self.receiving.registry)
+            || !self.context_recognizer.uses_sutra_registry(&self.receiving.registry)
         {
             self.wire_sutra_registry();
         }
@@ -405,7 +409,7 @@ impl AxiomEngine {
 
     /// Реестр Сутры уровня — общая ссылка (клон указывает на тот же реестр).
     pub fn sutra_registry(&self) -> &SharedSutraRegistry {
-        &self.sutra_registry
+        &self.receiving.registry
     }
 
     /// Номер Сутры для (вид, ключ) — единственный путь выдачи sutra_id (AXMONE КТ1).
@@ -413,7 +417,12 @@ impl AxiomEngine {
     /// Номера кончаются только после 4 млрд узоров; тогда — громкая остановка,
     /// а не тихое переполнение.
     pub(crate) fn sutra_id(&mut self, kind: SourceKind, key: u64) -> u32 {
-        self.sutra_registry.register(kind, key)
+        self.receiving.number(kind, key)
+    }
+
+    /// Приёмная уровня: реестр номеров и сущности до сна.
+    pub fn receiving(&self) -> &Receiving {
+        &self.receiving
     }
 
     /// Число доменов в Engine (всегда 11 — AshtiCore фиксирован)
@@ -635,7 +644,8 @@ impl AxiomEngine {
             com_next_id: self.com_next_id,
             tick_count: self.tick_count,
             created_at: horizon,
-            sutra_rows: self.sutra_registry.rows(),
+            sutra_rows: self.receiving.registry.rows(),
+            receiving: self.receiving.novices(),
         }
     }
 
@@ -680,10 +690,13 @@ impl AxiomEngine {
         // уже занятые восстановленными токенами. Строки из snapshot() всегда верны;
         // строки с диска axiom-persist проверяет до вызова restore_from.
         // replace, а не новая ссылка: ткач и дилеммы держат ту же ссылку.
-        engine.sutra_registry.replace(
+        engine.receiving.registry.replace(
             SutraRegistry::from_rows(snapshot.sutra_rows.iter().copied())
                 .expect("строки реестра Сутры в снимке испорчены"),
         );
+
+        // Приёмная: сущности до сна.
+        engine.receiving.restore_novices(snapshot.receiving.iter().copied());
 
         // Восстанавливаем COM-счётчик и tick_count: монотонность гарантирована
         if snapshot.com_next_id > 0 {
@@ -1009,8 +1022,19 @@ impl AxiomEngine {
         token.valence = p.valence;
         token.lineage_hash = p.lineage_hash;
 
+        let level = self.ashti.level_id();
         let result = match self.ashti.inject_token(domain_id, token) {
-            Ok(_) => make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1),
+            Ok(_) => {
+                // Одна сущность — один токен, приёмная (docs/specs/spec-receiving.md):
+                // новый кадр в опыте — сущность в приёмной, токен в опыте — взгляд;
+                // кадр, перенесённый сном в Сутру, приёмная отпускает (номер тот же).
+                if domain_id == level * 100 + 9 && !self.place_is_sutra(sutra_id) {
+                    self.receiving.admit(token);
+                } else if domain_id == level * 100 {
+                    self.receiving.release(sutra_id);
+                }
+                make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1)
+            }
             Err(_) => make_result(
                 cmd.command_id,
                 CommandStatus::SystemError,
@@ -1555,7 +1579,7 @@ impl AxiomEngine {
             // Приоритет +20 если anchor недавно (< 200 тиков) участвовал в Frame-кандидате
             if let DreamProposalKind::Promotion { anchor_id, .. } = &p.kind {
                 // окно — по lineage_hash кадра: номер у кандидата появляется только при рождении
-                let lineage = match self.sutra_registry.source_of(*anchor_id) {
+                let lineage = match self.receiving.registry.source_of(*anchor_id) {
                     Some((SourceKind::Frame, key)) => Some(key),
                     _ => None,
                 };
@@ -1939,7 +1963,7 @@ impl AxiomEngine {
         use crate::over_domain::ContextRecognizer;
         self.context_recognizer = ContextRecognizer::from_anchor_set(anchor_set);
         // новый распознаватель — снова раздать ему общую ссылку на реестр
-        self.context_recognizer.set_sutra_registry(self.sutra_registry.clone());
+        self.context_recognizer.set_sutra_registry(self.receiving.registry.clone());
     }
 
     /// Установить MetaDetector с загруженными примитивами.
@@ -2119,20 +2143,23 @@ impl AxiomEngine {
         // Subsystem gravity rules (PRIM-TD-03): построить из AnchorSet при boot.
         let maya_id = self.ashti.level_id() * 100 + 10;
         self.subsystem_gravity_rules =
-            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &self.sutra_registry);
+            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &self.receiving.registry);
 
         AnchorLoadReport { injected, refused }
     }
 
     /// Где живёт сущность с этим номером (одна сущность — один токен,
     /// docs/specs/spec-one-token.md). Адрес не хранится, а вычисляется по тому,
-    /// где лежит токен номера, в порядке старшинства: Сутра → опыт → Майя.
+    /// где лежит токен номера, в порядке старшинства: Сутра → приёмная → опыт → Майя.
     /// Токены того же номера в других местах — взгляды.
     pub fn place_of(&self, sutra_id: u32) -> Place {
         let level = self.ashti.level_id();
         let has = |d: u16| self.ashti.find_token_by_sutra_id(d, sutra_id).is_some();
         if has(level * 100) {
             return Place::Sutra;
+        }
+        if self.receiving.holds(sutra_id) {
+            return Place::Receiving;
         }
         if has(level * 100 + 9) {
             return Place::Experience;
@@ -2146,6 +2173,11 @@ impl AxiomEngine {
             }
         }
         Place::Nowhere
+    }
+
+    /// Лежит ли токен номера в Сутре уровня.
+    fn place_is_sutra(&self, sutra_id: u32) -> bool {
+        self.ashti.find_token_by_sutra_id(self.ashti.level_id() * 100, sutra_id).is_some()
     }
 
     /// Ёмкость домена Сутры текущего уровня (токенов).

@@ -121,4 +121,64 @@ pub struct StoredEngineState {
     /// выдавались бы заново и сталкивались бы с восстановленными токенами.
     #[serde(default)]
     pub sutra_rows: Vec<axiom_runtime::SutraRow>,
+    /// AXMONE, приёмная (формат v3): сущности до сна, по порядку номеров.
+    #[serde(default)]
+    pub receiving: Vec<Token>,
+}
+
+/// Состояние движка в формате v2 (до приёмной). Читается и переводится в v3:
+/// `StoredEngineState::from_v2`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct StoredEngineStateV2 {
+    pub tick_count: u64,
+    pub com_next_id: u64,
+    pub domains: Vec<StoredDomain>,
+    pub traces: Vec<StoredTrace>,
+    pub tension: Vec<StoredTensionTrace>,
+    #[serde(default)]
+    pub trust_calibration: Vec<StoredTrustEntry>,
+    #[serde(default)]
+    pub octant_weights: Option<[f32; 8]>,
+    #[serde(default)]
+    pub activity_trace: Option<Vec<u8>>,
+    #[serde(default)]
+    pub sutra_rows: Vec<axiom_runtime::SutraRow>,
+}
+
+impl StoredEngineState {
+    /// Перевод v2 → v3. В v2 приёмной не было: кадры ткача жили в опыте целым
+    /// токеном. По правилу v3 сущность кадра, ещё не перенесённого в Сутру, живёт
+    /// в приёмной, токен в опыте — взгляд. Поэтому приёмная собирается из кадров
+    /// опыта (домен `уровень × 100 + 9`), номеров которых нет в Сутре (`уровень × 100`).
+    pub fn from_v2(v2: StoredEngineStateV2) -> Self {
+        use std::collections::BTreeSet;
+        let in_sutra: BTreeSet<u32> = v2
+            .domains
+            .iter()
+            .filter(|d| d.domain_id % 100 == 0)
+            .flat_map(|d| d.tokens.iter().map(|t| t.sutra_id))
+            .collect();
+        let mut receiving: Vec<Token> = v2
+            .domains
+            .iter()
+            .filter(|d| d.domain_id % 100 == 9)
+            .flat_map(|d| d.tokens.iter().copied())
+            .filter(|t| t.type_flags & axiom_core::TOKEN_FLAG_FRAME_ANCHOR != 0)
+            .filter(|t| t.sutra_id != 0 && !in_sutra.contains(&t.sutra_id))
+            .collect();
+        receiving.sort_by_key(|t| t.sutra_id);
+        receiving.dedup_by_key(|t| t.sutra_id);
+        Self {
+            tick_count: v2.tick_count,
+            com_next_id: v2.com_next_id,
+            domains: v2.domains,
+            traces: v2.traces,
+            tension: v2.tension,
+            trust_calibration: v2.trust_calibration,
+            octant_weights: v2.octant_weights,
+            activity_trace: v2.activity_trace,
+            sutra_rows: v2.sutra_rows,
+            receiving,
+        }
+    }
 }

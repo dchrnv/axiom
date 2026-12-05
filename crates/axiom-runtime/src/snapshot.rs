@@ -38,6 +38,8 @@ pub struct EngineSnapshot {
     /// Строки реестра Сутры по порядку номеров (AXMONE КТ1). Без них восстановленный
     /// движок начал бы выдавать номера заново и столкнулся бы с собственными токенами.
     pub sutra_rows: Vec<SutraRow>,
+    /// Сущности приёмной до сна, по порядку номеров (docs/specs/spec-receiving.md).
+    pub receiving: Vec<Token>,
 }
 
 impl EngineSnapshot {
@@ -49,6 +51,7 @@ impl EngineSnapshot {
             tick_count: 0,
             created_at: 0,
             sutra_rows: Vec::new(),
+            receiving: Vec::new(),
         }
     }
 
