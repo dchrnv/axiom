@@ -176,15 +176,18 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
         (QuestionSet::InCorpus, "Ответ есть в корпусе"),
         (QuestionSet::NotInCorpus, "Ловушки"),
     ] {
-        out.push_str(&format!("## {name}\n\n| | id | вопрос | ответ | повтор |\n|---|---|---|---|---|\n"));
+        out.push_str(&format!(
+            "## {name}\n\n| | id | вопрос | ответ | повтор | время по повторам |\n|---|---|---|---|---|---|\n"
+        ));
         for r in results.iter().filter(|r| r.set == set) {
             out.push_str(&format!(
-                "| {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} |\n",
                 if r.passed { "✓" } else { "✗" },
                 r.id,
                 one_line(&r.question),
                 one_line(r.answers.first().map(String::as_str).unwrap_or("")),
                 if r.repeatable() { "=" } else { "≠" },
+                timings_cell(&r.timings),
             ));
         }
         out.push('\n');
@@ -193,6 +196,19 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
 }
 
 // ── Спидометр ────────────────────────────────────────────────────────────────
+
+/// Ячейка «время по повторам»: `2.31 с · 165 ток / 0.09 с · 165 ток`.
+/// Видно каждый повтор отдельно — например, если второй отдан из кэша.
+pub fn timings_cell(timings: &[Timing]) -> String {
+    timings
+        .iter()
+        .map(|t| match t.completion_tokens {
+            Some(n) => format!("{:.2} с · {n} ток", t.secs),
+            None => format!("{:.2} с", t.secs),
+        })
+        .collect::<Vec<_>>()
+        .join(" / ")
+}
 
 /// Один запрос к модели: сколько шёл по часам и сколько токенов (если модель сообщила).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -460,6 +476,7 @@ mod tests {
         assert!(report.contains("## Скорость"));
         assert!(report.contains("медиана **1.00**"));
         assert!(report.contains("**8.0 ток/с**"));
+        assert!(report.contains("| 1.50 с · 12 ток / 0.50 с · 4 ток |"), "каждый повтор виден отдельно");
     }
 
     #[test]
