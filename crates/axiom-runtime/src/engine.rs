@@ -2001,6 +2001,17 @@ impl AxiomEngine {
                 } else {
                     refused.push(AnchorRefusal { domain_id: domain_id, sutra_id: refused_id });
                 }
+                // Сущность якоря — в Сутре (она истина), токен в домене — взгляд того же
+                // номера. В Сутре сущность заперта: не двигается и в резонанс не вмешивается
+                // (docs/design.md, раздел 3; docs/specs/spec-one-token.md).
+                let sutra_domain = level * 100;
+                let mut entity = token;
+                entity.domain_id = sutra_domain;
+                if self.ashti.inject_token(sutra_domain, entity).is_ok() {
+                    injected += 1;
+                } else {
+                    refused.push(AnchorRefusal { domain_id: sutra_domain, sutra_id: refused_id });
+                }
             }
         }
 

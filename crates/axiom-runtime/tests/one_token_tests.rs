@@ -9,7 +9,7 @@
 //   правило 4 — взгляд не меняет идентичность (страж);
 //   правило 5 — развёртка кадра в другой домен даёт взгляд того же номера;
 //   ход, шаг 5 — номер кадра появляется только у родившегося кадра.
-//   правило 2 — у номера с токеном есть место в цепочке (кроме доменных якорей).
+//   правило 2 — у номера с токеном есть место в цепочке.
 // Правила 1 и 6 получают ловушки вместе с дверью `InjectNode` и очисткой Майи.
 
 use axiom_config::AnchorSet;
@@ -140,9 +140,7 @@ fn frame_numbers_only_for_born_frames() {
 }
 
 /// Правило 2: у каждого номера с токеном есть место в цепочке Майя → опыт → Сутра.
-/// Исключение — доменные якоря (точки ASHTI 101–108): решения, сущность они или
-/// разметка осей домена, пока нет (спека, раздел 5). Ловушка держит, чтобы вне
-/// цепочки не появилось ничего, кроме них.
+/// Доменные якоря: сущность в Сутре, токен в точке ASHTI — взгляд (решение 2026-12-05).
 #[test]
 fn every_token_number_has_a_place_in_the_chain() {
     use axiom_runtime::Place;
@@ -158,13 +156,7 @@ fn every_token_number_has_a_place_in_the_chain() {
             let place = engine.place_of(t.sutra_id);
             *counts.entry(format!("{place:?}")).or_default() += 1;
             if let Place::Elsewhere(dom) = place {
-                let is_anchor = matches!(
-                    engine.sutra_registry().source_of(t.sutra_id),
-                    Some((SourceKind::Anchor, _))
-                );
-                if !is_anchor {
-                    outside.push((t.sutra_id, dom));
-                }
+                outside.push((t.sutra_id, dom));
             }
         }
     }

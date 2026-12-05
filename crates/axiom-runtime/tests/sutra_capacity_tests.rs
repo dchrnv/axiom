@@ -24,7 +24,9 @@ fn real_anchors() -> AnchorSet {
 fn anchors_for_sutra(set: &AnchorSet) -> usize {
     let layers: usize = set.layers.iter().map(|l| l.len()).sum();
     let seeds: usize = set.subsystems.values().map(|v| v.len()).sum();
-    layers + seeds
+    // Доменные якоря: сущность в Сутре, в домене — взгляд (docs/design.md, раздел 3).
+    let domains: usize = set.domains.iter().map(|d| d.len()).sum();
+    layers + seeds + domains
 }
 
 /// Сутра как набор (номер, место, масса, состояние) в порядке хранения

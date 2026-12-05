@@ -354,9 +354,12 @@ fn test_inject_anchor_tokens_domain() {
     });
     let mut engine = AxiomEngine::new();
     let before = engine.token_count(101); // EXECUTION
+    let sutra_before = engine.token_count(100);
     let n = engine.inject_anchor_tokens(&set).injected;
-    assert_eq!(n, 1);
+    // Два токена одного номера: сущность в Сутре и взгляд в домене.
+    assert_eq!(n, 2);
     assert_eq!(engine.token_count(101), before + 1);
+    assert_eq!(engine.token_count(100), sutra_before + 1);
 }
 
 // ============================================================
