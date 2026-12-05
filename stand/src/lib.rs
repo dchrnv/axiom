@@ -3,6 +3,7 @@
 //
 // Стенд Аксиома. Паспорт: stand/PASSPORT.md.
 
+pub mod accumulate;
 pub mod run_a;
 pub mod sieve;
 

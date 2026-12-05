@@ -8,11 +8,12 @@
 // прямым вызовом, без шлюза. Внутренности ядра (реестр, домены, поля токена)
 // наружу не выходят — только узлы, тики и вид.
 
-use axiom_runtime::{AxiomEngine, DreamPhaseState, SleepTransfer, SourceKind};
+use axiom_runtime::{AxiomEngine, SleepTransfer, SourceKind};
 use axiom_ucl::{fatigue, node_answer, node_flags, InjectNodePayload, OpCode, UclCommand};
 use std::collections::BTreeMap;
 use std::path::Path;
 
+pub use axiom_runtime::DreamPhaseState;
 pub use axiom_ucl::node_kind;
 
 /// Версия порта.

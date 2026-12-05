@@ -7,6 +7,8 @@
 //   cargo run -p axiom-stand -- c       прогон C: модель отдельно
 //   cargo run --release -p axiom-stand -- a <файлы…> [--slow] [--per-tick N] [--idle N]
 //                                       прогон A: Аксиом на сырых корпусах
+//   cargo run --release -p axiom-stand -- acc <файлы…> [--slow] [--per-tick N] [--idle N]
+//                                       накопление: корпуса подряд в одно ядро
 
 use axiom_stand::*;
 use std::io::Write;
@@ -17,11 +19,12 @@ fn main() {
         "check" => check(),
         "c" | "C" => run_c(),
         "a" | "A" => run_a(),
+        "acc" | "ACC" => run_acc(),
         "b" | "B" | "d" | "D" | "e" | "E" => Err(format!(
             "прогон {} ещё не собран. Готовы: a (сырые корпуса), c (модель отдельно).",
             cmd.to_uppercase()
         )),
-        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A; c — прогон C (модель отдельно)".into()),
+        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A; acc <файлы…> — накопление; c — прогон C (модель отдельно)".into()),
     };
     if let Err(e) = result {
         eprintln!("\n✗ {e}");
@@ -107,7 +110,7 @@ fn run_c() -> Result<(), String> {
     Ok(())
 }
 
-fn run_a() -> Result<(), String> {
+fn parse_a_args() -> Result<(axiom_stand::run_a::RunAConfig, Vec<std::path::PathBuf>), String> {
     use axiom_stand::run_a::*;
     let args: Vec<String> = std::env::args().skip(2).collect();
     let mut cfg = RunAConfig::default();
@@ -131,6 +134,51 @@ fn run_a() -> Result<(), String> {
     if files.is_empty() {
         return Err("прогон A: укажи файлы корпусов".into());
     }
+    Ok((cfg, files))
+}
+
+fn stamp_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    utc_stamp(secs)
+}
+
+fn write_report(suffix: &str, report: &str, stamp: &str) -> Result<(), String> {
+    let dir = repo_root().join("stand/reports");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join(format!("{}-{suffix}.md", stamp.replace([' ', ':'], "-")));
+    std::fs::write(&path, report).map_err(|e| format!("{}: {e}", path.display()))?;
+    println!("Отчёт: {}", path.display());
+    Ok(())
+}
+
+fn run_acc() -> Result<(), String> {
+    use axiom_stand::accumulate::*;
+    let (cfg, files) = parse_a_args()?;
+    let mut corpora = Vec::new();
+    for f in &files {
+        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        corpora.push((name, bytes));
+    }
+    println!("Накопление: {} корпусов в одно ядро …", corpora.len());
+    let port = axiom_port::Port::new(&repo_root().join("config"))?.with_slow_path(cfg.slow_path);
+    let r = run_accumulate(port, &corpora, &cfg);
+    for t in &r.steps {
+        println!(
+            "  {}: различных {}, знакомы по прежним {}, кадров {} (общая точка с другим корпусом {}), Сутра {} — {:.1} с",
+            t.name, t.distinct, t.known_before, t.frames_born, t.frames_shared_point, t.sutra_after_sleep, t.secs
+        );
+    }
+    let stamp = stamp_now();
+    write_report("ACC", &render_accumulate(&format!("{stamp} UTC"), &cfg, &r), &stamp)
+}
+
+fn run_a() -> Result<(), String> {
+    use axiom_stand::run_a::*;
+    let (cfg, files) = parse_a_args()?;
     let root = repo_root();
     let mut results = Vec::new();
     for f in &files {
@@ -150,15 +198,6 @@ fn run_a() -> Result<(), String> {
         );
         results.push(r);
     }
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let report = render_report_a(&format!("{} UTC", utc_stamp(secs)), &cfg, &results);
-    let dir = root.join("stand/reports");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let path = dir.join(format!("{}-A.md", utc_stamp(secs).replace([' ', ':'], "-")));
-    std::fs::write(&path, &report).map_err(|e| format!("{}: {e}", path.display()))?;
-    println!("Отчёт: {}", path.display());
-    Ok(())
+    let stamp = stamp_now();
+    write_report("A", &render_report_a(&format!("{stamp} UTC"), &cfg, &results), &stamp)
 }

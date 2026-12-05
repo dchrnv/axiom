@@ -1700,9 +1700,19 @@ impl AxiomEngine {
 
         // Cold path: reconcile
         if s.reconcile_interval > 0 && t.is_multiple_of(s.reconcile_interval as u64) {
-            let in_receiving: std::collections::HashSet<u32> =
+            // Живые вне доменов: сущности приёмной и концы связей ролей — точки
+            // «домен + позиция» (`RolePoint`, КТ1 шаг 3в): номер реестра без токена.
+            let mut alive: std::collections::HashSet<u32> =
                 self.receiving.ids_after(0, usize::MAX).into_iter().collect();
-            let _ = self.ashti.reconcile_all_with(&in_receiving);
+            alive.extend(
+                self.receiving
+                    .registry()
+                    .rows()
+                    .into_iter()
+                    .filter(|r| r.kind == SourceKind::RolePoint)
+                    .map(|r| r.id),
+            );
+            let _ = self.ashti.reconcile_all_with(&alive);
         }
 
         // Cold path: subsystem gravity (PRIM-TD-03)

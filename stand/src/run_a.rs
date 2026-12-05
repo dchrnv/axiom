@@ -6,7 +6,7 @@
 // порциям, отказы двери, сны и переносы, размеры приёмной и Сутры, скорость.
 
 use crate::sieve::{Piece, Sieve};
-use axiom_port::{Port, Refusal, View};
+use axiom_port::{Answer, Node, Port, Refusal, View};
 use std::collections::HashSet;
 use std::time::Instant;
 
@@ -124,6 +124,44 @@ impl CorpusResult {
     }
 }
 
+/// Что вышло с одним узлом у двери.
+#[derive(Debug, Clone, Copy)]
+pub struct Delivery {
+    /// Ответ двери; `None` — узел брошен.
+    pub answer: Option<Answer>,
+    /// Узел получал отказ хотя бы раз.
+    pub refused: bool,
+    /// Первый отказ.
+    pub first_refusal: Option<Refusal>,
+    /// Тиков ожидания после отказов.
+    pub waited: u32,
+}
+
+/// Отдать узел; на отказ «устала / полна / сплю» — прожить тик и повторить,
+/// до `max_wait_ticks`. Прочий отказ — узел брошен сразу.
+pub fn deliver(port: &mut Port, node: &Node, cfg: &RunAConfig) -> Delivery {
+    let mut d = Delivery { answer: None, refused: false, first_refusal: None, waited: 0 };
+    loop {
+        match port.node(node) {
+            Ok(a) => {
+                d.answer = Some(a);
+                return d;
+            }
+            Err((r, _)) => {
+                if !d.refused {
+                    d.refused = true;
+                    d.first_refusal = Some(r);
+                }
+                if matches!(r, Refusal::Invalid | Refusal::Other(_)) || d.waited >= cfg.max_wait_ticks {
+                    return d;
+                }
+                port.tick(1);
+                d.waited += 1;
+            }
+        }
+    }
+}
+
 fn sutra_of(v: &View) -> usize {
     v.tokens_by_domain.get(&SUTRA).copied().unwrap_or(0)
 }
@@ -176,30 +214,19 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
         if seen.insert(node.key) {
             p_first += 1;
         }
-        let mut waited = 0u32;
-        loop {
-            match port.node(&node) {
-                Ok(a) => {
-                    if a.new {
-                        new_total += 1;
-                        p_new += 1;
-                    }
-                    break;
-                }
-                Err((r, _)) => {
-                    if waited == 0 {
-                        refused_nodes += 1;
-                        refusals.count(r);
-                    }
-                    if matches!(r, Refusal::Invalid | Refusal::Other(_)) || waited >= cfg.max_wait_ticks {
-                        dropped += 1;
-                        break;
-                    }
-                    port.tick(1);
-                    waited += 1;
-                    wait_ticks += 1;
-                }
+        let d = deliver(&mut port, &node, cfg);
+        if let Some(r) = d.first_refusal {
+            refused_nodes += 1;
+            refusals.count(r);
+        }
+        wait_ticks += d.waited as u64;
+        match d.answer {
+            Some(a) if a.new => {
+                new_total += 1;
+                p_new += 1;
             }
+            Some(_) => {}
+            None => dropped += 1,
         }
         sent += 1;
         if sent % cfg.nodes_per_tick.max(1) as u64 == 0 {

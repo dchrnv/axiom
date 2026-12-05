@@ -506,7 +506,9 @@ fn frame_role_links_survive_reconcile() {
     let exp = snap.domains.iter().find(|d| d.domain_id == 109).unwrap();
     let sutra = snap.domains.iter().find(|d| d.domain_id == 100).unwrap();
     for f in &frames {
-        let linked = exp.connections.iter().chain(&sutra.connections).any(|c| c.source_id == *f);
-        assert!(linked, "кадр {f} без участников");
+        let targets: HashSet<u32> =
+            exp.connections.iter().chain(&sutra.connections).filter(|c| c.source_id == *f).map(|c| c.target_id).collect();
+        // Участники кадра: сущность-голова и точки ролей (домен + позиция).
+        assert!(targets.len() >= 2, "кадр {f}: участников {}", targets.len());
     }
 }
