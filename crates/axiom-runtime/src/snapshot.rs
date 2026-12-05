@@ -42,6 +42,8 @@ pub struct EngineSnapshot {
     pub receiving: Vec<Token>,
     /// Состав новичков приёмной: номер узла → номера частей.
     pub receiving_parts: Vec<(u32, Vec<u32>)>,
+    /// Пометки новичков для сна: (номер, узнан раз, «безопасность»).
+    pub receiving_marks: Vec<(u32, u32, bool)>,
 }
 
 impl EngineSnapshot {
@@ -55,6 +57,7 @@ impl EngineSnapshot {
             sutra_rows: Vec::new(),
             receiving: Vec::new(),
             receiving_parts: Vec::new(),
+            receiving_marks: Vec::new(),
         }
     }
 

@@ -127,6 +127,9 @@ pub struct StoredEngineState {
     /// Состав новичков приёмной: номер узла → номера частей.
     #[serde(default)]
     pub receiving_parts: Vec<(u32, Vec<u32>)>,
+    /// Пометки новичков для сна: (номер, узнан раз, «безопасность»).
+    #[serde(default)]
+    pub receiving_marks: Vec<(u32, u32, bool)>,
 }
 
 /// Состояние движка в формате v2 (до приёмной). Читается и переводится в v3:
@@ -183,6 +186,7 @@ impl StoredEngineState {
             sutra_rows: v2.sutra_rows,
             receiving,
             receiving_parts: Vec::new(),
+            receiving_marks: Vec::new(),
         }
     }
 }

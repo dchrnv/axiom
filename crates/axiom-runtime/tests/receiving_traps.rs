@@ -38,6 +38,15 @@ fn engine_after_run() -> AxiomEngine {
     engine
 }
 
+/// Выключить сон: перенос в Сутру не мешает проверкам приёмной между снами.
+fn without_sleep(engine: &mut AxiomEngine) {
+    use axiom_runtime::over_domain::{DreamScheduler, DreamSchedulerConfig, FatigueWeights};
+    engine.dream_scheduler = DreamScheduler::new(
+        DreamSchedulerConfig { min_wake_ticks: u32::MAX, idle_threshold: u32::MAX, fatigue_threshold: 255 },
+        FatigueWeights::default(),
+    );
+}
+
 /// Узел с ключом `key` через дверь приёмной.
 fn node(key: u64) -> UclCommand {
     let payload = InjectNodePayload {
@@ -185,11 +194,15 @@ fn answer(engine: &mut AxiomEngine, cmd: &UclCommand) -> u32 {
 }
 
 fn part_links(engine: &AxiomEngine, node: u32) -> Vec<(u32, u16)> {
+    part_links_in(engine, 110, node)
+}
+
+fn part_links_in(engine: &AxiomEngine, domain: u16, node: u32) -> Vec<(u32, u16)> {
     let mut links: Vec<(u32, u16)> = engine
         .snapshot()
         .domains
         .iter()
-        .find(|d| d.domain_id == 110)
+        .find(|d| d.domain_id == domain)
         .map(|d| {
             d.connections
                 .iter()
@@ -256,6 +269,7 @@ fn maya_cleanup_releases_unattended_views_not_entities() {
             .unwrap_or(0)
     };
     let before = maya_views(&engine);
+    without_sleep(&mut engine); // сон перенёс бы сущности в Сутру — здесь проверяется только очистка
     let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
     for _ in 0..5000 {
         engine.process_command(&tick);
@@ -339,6 +353,7 @@ fn tired_receiving_keeps_the_last_tenth_for_safety() {
 #[test]
 fn background_takes_nothing_new_in_reserve() {
     let mut engine = engine_after_run();
+    without_sleep(&mut engine); // сон разгрузил бы приёмную — здесь проверяется только запрет
     let before = engine.receiving().len();
     engine.set_receiving_capacity(before + 1); // заполнение выше 90 %
     assert_eq!(engine.receiving_fatigue(), Fatigue::Reserve);
@@ -372,4 +387,90 @@ fn memory_pressure_tires_the_door() {
     engine.report_available_memory(10 * GIB); // память освободилась
     assert_eq!(engine.receiving_fatigue(), Fatigue::Rested);
     assert_eq!(engine.process_command(&node(3)).error_code, 0);
+}
+
+/// Тикать в простое, пока сон не перенесёт приёмную (не больше `limit` тиков).
+fn sleep_until_transfer(engine: &mut AxiomEngine, limit: u32) -> axiom_runtime::SleepTransfer {
+    let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
+    for _ in 0..limit {
+        engine.process_command(&tick);
+        if let Some(t) = engine.last_sleep_transfer() {
+            if engine.dream_phase_state == axiom_runtime::DreamPhaseState::Wake {
+                return t;
+            }
+        }
+    }
+    panic!("за {limit} тиков простоя сон не перенёс приёмную");
+}
+
+/// Перенос сном (spec-receiving §8, решение 2026-12-05): узнанное повторно,
+/// «безопасность» и кадры — в Сутру с тем же номером; разовое отпускается вместе
+/// со взглядами, номер остаётся; вернувшееся разовое — уже повтор.
+#[test]
+fn sleep_moves_repeated_and_frames_releases_one_offs() {
+    let (mut engine, answers) = engine_after_node_run();
+    let repeated: HashSet<u32> = answers.iter().map(|a| a.0).collect();
+    let one_offs: Vec<u32> = (101..=103u64).map(|k| answer(&mut engine, &node(k))).collect();
+    let safety = answer(&mut engine, &safety_node(201));
+    let before = engine.receiving().len();
+
+    let t = sleep_until_transfer(&mut engine, 5000);
+    assert_eq!((t.moved as usize, t.released, t.refused), (before - 3, 3, 0));
+    assert_eq!(t.cycle_commands_failed, 0, "ответы ядра во сне не теряются: отказов нет");
+    assert!(engine.receiving().is_empty(), "после сна приёмная пуста");
+    for &id in &repeated {
+        assert_eq!(engine.place_of(id), Place::Sutra, "повторённый узел {id} — в Сутре");
+    }
+    assert_eq!(engine.place_of(safety), Place::Sutra, "безопасность — в Сутре");
+    for &id in &one_offs {
+        assert_eq!(engine.place_of(id), Place::Nowhere, "разовое {id} отпущено вместе со взглядами");
+    }
+
+    // Правило 2 и одна сущность — один токен в Сутре.
+    let snap = engine.snapshot();
+    let mut in_sutra = HashSet::new();
+    for d in &snap.domains {
+        for tok in &d.tokens {
+            let place = engine.place_of(tok.sutra_id);
+            assert!(place == Place::Sutra || place == Place::Receiving, "номер {} вне цепочки: {place:?}", tok.sutra_id);
+            if d.domain_id == SUTRA_ID {
+                assert!(in_sutra.insert(tok.sutra_id), "в Сутре два токена номера {}", tok.sutra_id);
+            }
+        }
+    }
+
+    // Вернувшееся разовое: тот же номер, «уже был», и это уже повтор.
+    let r = engine.process_command(&node(101));
+    assert_eq!(node_answer::read(&r.reserved), (one_offs[0], node_answer::KNOWN));
+    assert_eq!(engine.place_of(one_offs[0]), Place::Receiving);
+    assert!(engine.receiving().is_confirmed(one_offs[0]), "вернулось — подтверждено к следующему сну");
+}
+
+/// Состав после сна — связями в Сутре: часть → узел (0x06), если часть тоже в Сутре.
+#[test]
+fn sleep_turns_node_parts_into_sutra_links() {
+    let mut engine = AxiomEngine::new();
+    for _ in 0..2 {
+        answer(&mut engine, &node(1));
+        answer(&mut engine, &node(2));
+        answer(&mut engine, &node_with_parts(3, &[1, 2], 0));
+    }
+    let (a, b, ab) = (answer(&mut engine, &node(1)), answer(&mut engine, &node(2)), answer(&mut engine, &node(3)));
+    let t = sleep_until_transfer(&mut engine, 5000);
+    assert_eq!(t.moved, 3);
+    let mut want = vec![(a, 0x0600), (b, 0x0601)];
+    want.sort();
+    assert_eq!(part_links_in(&engine, SUTRA_ID, ab), want);
+}
+
+/// Снимок хранит пометки сна: повтор, пережив сохранение, остаётся повтором.
+#[test]
+fn snapshot_keeps_sleep_marks() {
+    let mut engine = AxiomEngine::new();
+    let id = answer(&mut engine, &node(5));
+    answer(&mut engine, &node(5));
+    let once = answer(&mut engine, &node(6));
+    let restored = AxiomEngine::restore_from(&engine.snapshot());
+    assert!(restored.receiving().is_confirmed(id));
+    assert!(!restored.receiving().is_confirmed(once));
 }

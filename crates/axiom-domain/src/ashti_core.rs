@@ -651,6 +651,31 @@ impl AshtiCore {
         removed
     }
 
+    /// Убрать взгляды номера из всех доменов уровня, кроме Сутры, вместе с их
+    /// связями: сущность отпущена сном (AXMONE, `spec-receiving.md`). Возвращает
+    /// число убранных токенов.
+    pub fn remove_views(&mut self, sutra_id: u32) -> usize {
+        let sutra_domain = self.level_id * 100;
+        let mut removed = 0;
+        for i in 0..self.states.len() {
+            if self.domain_id_at(i) == Some(sutra_domain) {
+                continue;
+            }
+            let before = self.states[i].tokens.len();
+            self.states[i].tokens.retain(|t| t.sutra_id != sutra_id);
+            let gone = before - self.states[i].tokens.len();
+            if gone > 0 {
+                self.states[i]
+                    .connections
+                    .retain(|c| c.source_id != sutra_id && c.target_id != sutra_id);
+                self.domains[i].active_tokens = self.states[i].token_count();
+                self.domains[i].active_connections = self.states[i].connection_count();
+                removed += gone;
+            }
+        }
+        removed
+    }
+
     /// Внимание к токену номера в домене: новое последнее событие; уснувший —
     /// просыпается (STATE_ACTIVE, valence 1). Возвращает индекс, если токен спал
     /// (для frontier); `None` — токена нет или он не спал.

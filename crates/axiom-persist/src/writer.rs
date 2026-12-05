@@ -107,6 +107,7 @@ pub fn save(
         sutra_rows: snapshot.sutra_rows.clone(),
         receiving: snapshot.receiving.clone(),
         receiving_parts: snapshot.receiving_parts.clone(),
+        receiving_marks: snapshot.receiving_marks.clone(),
     };
 
     // Атомарная запись engine_state.bin:

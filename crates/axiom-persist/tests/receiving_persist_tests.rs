@@ -120,3 +120,25 @@ fn v3_keeps_node_parts() {
     let loaded = load(&dir).expect("load").engine;
     assert_eq!(loaded.receiving().parts_of(c), &[a, b]);
 }
+
+/// Формат v3 хранит пометки сна: повтор, переживший сохранение, остаётся повтором.
+#[test]
+fn v3_keeps_sleep_marks() {
+    use axiom_ucl::{node_answer, node_flags, node_kind, InjectNodePayload};
+    let cmd = |key: u64, flags: u8| {
+        let p = InjectNodePayload { kind: node_kind::AXMG, key, flags, ..Default::default() };
+        UclCommand::new(OpCode::InjectNode, 100, 100, 0).with_payload(&p)
+    };
+    let mut engine = AxiomEngine::new();
+    let seen = node_answer::read(&engine.process_command(&cmd(1, 0)).reserved).0;
+    engine.process_command(&cmd(1, 0));
+    let safe = node_answer::read(&engine.process_command(&cmd(2, node_flags::SAFETY)).reserved).0;
+    let once = node_answer::read(&engine.process_command(&cmd(3, 0)).reserved).0;
+
+    let dir = temp_dir("marks");
+    save(&engine, &dir, &WriteOptions::default()).expect("save");
+    let loaded = load(&dir).expect("load").engine;
+    assert!(loaded.receiving().is_confirmed(seen));
+    assert!(loaded.receiving().is_confirmed(safe));
+    assert!(!loaded.receiving().is_confirmed(once));
+}

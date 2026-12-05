@@ -34,6 +34,15 @@ pub enum Fatigue {
     Reserve = 3,
 }
 
+/// Пометки новичка для сна: узнан ли повторно, пришёл ли с «безопасностью».
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Marks {
+    /// Сколько раз узнан после рождения (ответ «уже был»).
+    pub seen: u32,
+    /// Пришёл с пометкой «безопасность».
+    pub safety: bool,
+}
+
 /// Почему приёмная не берёт новое.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoRoom {
@@ -56,6 +65,8 @@ pub struct Receiving {
     /// повторов). Состав принадлежит сущности, а не домену: до сна он здесь,
     /// после сна — связями в Сутре.
     parts: BTreeMap<u32, Vec<u32>>,
+    /// Пометки новичков для сна.
+    marks: BTreeMap<u32, Marks>,
     /// Ёмкость: сколько сущностей держит до сна.
     capacity: usize,
     /// Давление памяти, % бюджета (0 — нет или не считается). Режим — по худшему
@@ -76,6 +87,7 @@ impl Receiving {
             registry: SharedSutraRegistry::new(),
             novices: BTreeMap::new(),
             parts: BTreeMap::new(),
+            marks: BTreeMap::new(),
             capacity: DEFAULT_CAPACITY,
             memory_pressure_pct: 0,
         }
@@ -157,7 +169,52 @@ impl Receiving {
     /// состав новичка уходит вместе с ней.
     pub fn release(&mut self, sutra_id: u32) -> Option<Token> {
         self.parts.remove(&sutra_id);
+        self.marks.remove(&sutra_id);
         self.novices.remove(&sutra_id)
+    }
+
+    /// Новичок узнан снова (ответ «уже был»).
+    pub fn mark_seen(&mut self, sutra_id: u32) {
+        if self.novices.contains_key(&sutra_id) {
+            self.marks.entry(sutra_id).or_default().seen += 1;
+        }
+    }
+
+    /// Новичок пришёл с пометкой «безопасность».
+    pub fn mark_safety(&mut self, sutra_id: u32) {
+        if self.novices.contains_key(&sutra_id) {
+            self.marks.entry(sutra_id).or_default().safety = true;
+        }
+    }
+
+    /// Пометки новичка (пустые, если не было).
+    pub fn marks_of(&self, sutra_id: u32) -> Marks {
+        self.marks.get(&sutra_id).copied().unwrap_or_default()
+    }
+
+    /// Подтверждён ли новичок для переноса сном в Сутру (решение 2026-12-05,
+    /// `spec-receiving.md` §8): узнан повторно, пришёл с «безопасностью» или это
+    /// кадр. Остальное — разовое: сон его отпускает, номер остаётся в реестре.
+    pub fn is_confirmed(&self, sutra_id: u32) -> bool {
+        let Some(entity) = self.novices.get(&sutra_id) else {
+            return false;
+        };
+        let m = self.marks_of(sutra_id);
+        m.seen > 0 || m.safety || entity.type_flags & axiom_core::TOKEN_FLAG_FRAME_ANCHOR != 0
+    }
+
+    /// Пометки всех новичков по порядку номеров — для снимка.
+    pub fn all_marks(&self) -> Vec<(u32, u32, bool)> {
+        self.marks.iter().map(|(k, m)| (*k, m.seen, m.safety)).collect()
+    }
+
+    /// Восстановить пометки из снимка (только для существующих новичков).
+    pub fn restore_marks<I: IntoIterator<Item = (u32, u32, bool)>>(&mut self, marks: I) {
+        for (id, seen, safety) in marks {
+            if self.novices.contains_key(&id) {
+                self.marks.insert(id, Marks { seen, safety });
+            }
+        }
     }
 
     /// Добавить части к составу новичка. Части без записи сущности новичка не
@@ -338,5 +395,24 @@ mod tests {
         assert_eq!(r.room_for(true), Err(NoRoom::Full), "бюджет исчерпан — не берёт ничего");
         r.set_memory_pressure(0);
         assert_eq!(r.fatigue(), Fatigue::Rested, "память освободилась");
+    }
+
+    #[test]
+    fn confirmed_means_seen_again_safety_or_frame() {
+        let mut r = Receiving::new();
+        for id in 1..=4u32 {
+            r.admit(Token::new(id, 109, [0, 0, 0], id as u64));
+        }
+        r.mark_seen(1);
+        r.mark_safety(2);
+        let mut frame = Token::new(5, 109, [0, 0, 0], 5);
+        frame.type_flags |= axiom_core::TOKEN_FLAG_FRAME_ANCHOR;
+        r.admit(frame);
+        let confirmed: Vec<u32> = (1..=5).filter(|&id| r.is_confirmed(id)).collect();
+        assert_eq!(confirmed, vec![1, 2, 5], "3 и 4 — разовые");
+        r.mark_seen(99);
+        assert_eq!(r.marks_of(99), Marks::default(), "пометка без новичка не заводится");
+        r.release(1);
+        assert_eq!(r.marks_of(1), Marks::default(), "пометки уходят с сущностью");
     }
 }

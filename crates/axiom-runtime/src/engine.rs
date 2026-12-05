@@ -191,6 +191,21 @@ pub enum Place {
 pub const LINK_PART_OF: u16 = 0x0600;
 
 /// Узел, принятый дверью приёмной: токен для маршрутизации и ответ (номер, признак).
+/// Итог переноса сном из приёмной в Сутру (spec-receiving §8).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SleepTransfer {
+    /// Перенесено в Сутру (номер тот же).
+    pub moved: u32,
+    /// Отпущено разовых (номер остаётся в реестре).
+    pub released: u32,
+    /// Сутра не приняла — сущность осталась в приёмной.
+    pub refused: u32,
+    /// Команды цикла сна: выполнено.
+    pub cycle_commands_ok: u32,
+    /// Команды цикла сна: отказано ядром.
+    pub cycle_commands_failed: u32,
+}
+
 struct AdmittedNode {
     token: Token,
     answer: (u32, u8),
@@ -244,6 +259,8 @@ pub struct AxiomEngine {
     maya_cleanup_mark: u64,
     /// Бюджет памяти приёмной; `None` — давление памяти не считается.
     memory_budget: Option<MemoryBudget>,
+    /// Итог последнего переноса сном.
+    last_sleep_transfer: Option<SleepTransfer>,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -371,6 +388,7 @@ impl AxiomEngine {
             maya_released_total: 0,
             maya_cleanup_mark: 0,
             memory_budget: None,
+            last_sleep_transfer: None,
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -722,6 +740,7 @@ impl AxiomEngine {
             sutra_rows: self.receiving.registry.rows(),
             receiving: self.receiving.novices(),
             receiving_parts: self.receiving.all_parts(),
+            receiving_marks: self.receiving.all_marks(),
         }
     }
 
@@ -774,6 +793,7 @@ impl AxiomEngine {
         // Приёмная: сущности до сна.
         engine.receiving.restore_novices(snapshot.receiving.iter().copied());
         engine.receiving.restore_parts(snapshot.receiving_parts.iter().cloned());
+        engine.receiving.restore_marks(snapshot.receiving_marks.iter().copied());
 
         // Восстанавливаем COM-счётчик и tick_count: монотонность гарантирована
         if snapshot.com_next_id > 0 {
@@ -1129,6 +1149,15 @@ impl AxiomEngine {
         // отпущена сном без переноса) — запись сущности заводится в приёмной.
         if !self.place_is_sutra(id) && !self.receiving.holds(id) {
             self.receiving.admit(token);
+            // Знакомый, отпущенный прежним сном, пришёл снова — это уже повтор.
+            if known {
+                self.receiving.mark_seen(id);
+            }
+        } else if known {
+            self.receiving.mark_seen(id);
+        }
+        if p.flags & node_flags::SAFETY != 0 {
+            self.receiving.mark_safety(id);
         }
         // Состав: части — уже пришедшие узлы того же вида. Состав принадлежит сущности
         // (в приёмной до сна); на экране Майи — связь «часть → узел» (меронимия, 0x06),
@@ -1161,6 +1190,11 @@ impl AxiomEngine {
     /// `Connection v5.0`, семантические ядра). Одна связь на пару.
     fn link_part_on_maya(&mut self, part_id: u32, node_id: u32, index: u16, event_id: u64) {
         let maya_id = self.ashti.level_id() * 100 + 10;
+        self.link_part_in(maya_id, part_id, node_id, index, event_id);
+    }
+
+    /// Связь «часть → узел» в домене (Майя — экран; Сутра — после сна). Одна на пару.
+    fn link_part_in(&mut self, maya_id: u16, part_id: u32, node_id: u32, index: u16, event_id: u64) {
         let link_type = LINK_PART_OF | (index & 0x00FF);
         let exists = self
             .ashti
@@ -1298,6 +1332,11 @@ impl AxiomEngine {
         token.lineage_hash = p.lineage_hash;
 
         let level = self.ashti.level_id();
+        // Сущность уже в Сутре (перенесена сном) — второй токен не заводится.
+        if domain_id == level * 100 && self.place_is_sutra(sutra_id) {
+            self.receiving.release(sutra_id);
+            return make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 0);
+        }
         let result = match self.ashti.inject_token(domain_id, token) {
             Ok(_) => {
                 // Одна сущность — один токен, приёмная (docs/specs/spec-receiving.md):
@@ -1925,8 +1964,12 @@ impl AxiomEngine {
         match result {
             crate::over_domain::CycleAdvanceResult::InProgress => {}
             crate::over_domain::CycleAdvanceResult::Complete => {
-                self.apply_dream_cycle_commands();
-                self.apply_dream_depth_update();
+                let (ok, failed) = self.apply_dream_cycle_commands();
+                let mut transfer = self.sleep_transfer();
+                let (depth_ok, depth_failed) = self.apply_dream_depth_update();
+                transfer.cycle_commands_ok = ok + depth_ok;
+                transfer.cycle_commands_failed = failed + depth_failed;
+                self.last_sleep_transfer = Some(transfer);
                 self.discover_subsystem_candidates();
                 self.transition_to_waking(WakeReason::CycleComplete);
             }
@@ -1984,7 +2027,8 @@ impl AxiomEngine {
             proposals_rejected: self.frame_weaver.stats.crystallizations_vetoed
                 .saturating_sub(base_vetoed) as u32,
             sutra_written: self.frame_weaver.stats.frames_in_sutra
-                .saturating_sub(base_sutra) as u32,
+                .saturating_sub(base_sutra) as u32
+                + self.last_sleep_transfer.map_or(0, |t| t.moved),
             fatigue_before: self.falling_asleep_fatigue,
             fatigue_after: self.dream_scheduler.current_fatigue(),
         });
@@ -2005,6 +2049,7 @@ impl AxiomEngine {
         self.falling_asleep_trigger = Some(trigger);
         self.falling_asleep_fatigue = fatigue;
         self.dream_phase_state = DreamPhaseState::FallingAsleep;
+        self.last_sleep_transfer = None;
         self.dream_phase_stats.total_sleeps += 1;
         self.dream_started_at = self.tick_count;
         self.fw_base_at_dream_start = (
@@ -2025,14 +2070,101 @@ impl AxiomEngine {
         self.dream_phase_state = DreamPhaseState::Waking;
     }
 
-    fn apply_dream_cycle_commands(&mut self) {
+    /// Выполнить команды цикла сна. Возвращает (выполнено, отказано) — ответы
+    /// ядра больше не выбрасываются (DEFERRED: «Сон глотает ответы ядра»).
+    fn apply_dream_cycle_commands(&mut self) -> (u32, u32) {
         let cmds = self.dream_cycle.drain_commands();
+        let (mut ok, mut failed) = (0, 0);
         for cmd in cmds {
-            let _ = self.process_command(&cmd);
+            if self.process_command(&cmd).error_code == error_codes::OK {
+                ok += 1;
+            } else {
+                failed += 1;
+            }
         }
+        (ok, failed)
     }
 
-    fn apply_dream_depth_update(&mut self) {
+    /// Перенос сном (spec-receiving §8, решение 2026-12-05): подтверждённые
+    /// новички приёмной — узнанные повторно, с «безопасностью», кадры — переходят
+    /// в Сутру (номер тот же, сущность запертая); состав становится связями в
+    /// Сутре, участники кадра — связями ролей. Разовые отпускаются вместе со
+    /// взглядами; номер остаётся в реестре. Сутра не приняла (полна) — сущность
+    /// остаётся в приёмной, счёт «отказано».
+    fn sleep_transfer(&mut self) -> SleepTransfer {
+        use axiom_core::{STATE_LOCKED, TOKEN_FLAG_FRAME_ANCHOR, TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE};
+        let level = self.ashti.level_id();
+        let sutra = level * 100;
+        let experience = level * 100 + 9;
+        let event_id = self.next_event_id();
+        let mut out = SleepTransfer::default();
+        for entity in self.receiving.novices() {
+            let id = entity.sutra_id;
+            if !self.receiving.is_confirmed(id) {
+                self.receiving.release(id);
+                self.ashti.remove_views(id);
+                out.released += 1;
+                continue;
+            }
+            if self.place_is_sutra(id) {
+                self.receiving.release(id);
+                out.moved += 1;
+                continue;
+            }
+            let parts = self.receiving.parts_of(id).to_vec();
+            let is_frame = entity.type_flags & TOKEN_FLAG_FRAME_ANCHOR != 0;
+            let mut t = entity;
+            t.domain_id = sutra;
+            t.state = STATE_LOCKED;
+            t.last_event_id = event_id;
+            if is_frame {
+                t.type_flags |= TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE;
+            }
+            if self.ashti.inject_token(sutra, t).is_err() {
+                out.refused += 1;
+                continue;
+            }
+            self.receiving.release(id);
+            out.moved += 1;
+            for (i, &part) in parts.iter().enumerate() {
+                if self.place_is_sutra(part) {
+                    self.link_part_in(sutra, part, id, i as u16, event_id);
+                }
+            }
+            if is_frame {
+                let frame = self
+                    .ashti
+                    .index_of(experience)
+                    .and_then(|i| self.ashti.state(i))
+                    .and_then(|st| crate::over_domain::restore_frame_from_anchor(id, st).ok());
+                for p in frame.map(|f| f.participants).unwrap_or_default() {
+                    let bond = BondTokensPayload {
+                        source_id: id,
+                        target_id: p.sutra_id,
+                        domain_id: sutra,
+                        link_type: p.role_link_type,
+                        strength: 1.0,
+                        conn_flags: FLAG_ACTIVE,
+                        origin_domain: p.origin_domain_id,
+                        role_id: 0,
+                        reserved: [0; 24],
+                    };
+                    let cmd = UclCommand::new(OpCode::BondTokens, sutra as u32, 200, 0).with_payload(&bond);
+                    let _ = self.process_command(&cmd);
+                }
+            }
+        }
+        out
+    }
+
+    /// Итог последнего переноса сном (`None` — сна с переносом ещё не было).
+    pub fn last_sleep_transfer(&self) -> Option<SleepTransfer> {
+        self.last_sleep_transfer
+    }
+
+    /// Обновление глубины после сна и межмодальные связи. Возвращает (выполнено,
+    /// отказано) по командам связей.
+    fn apply_dream_depth_update(&mut self) -> (u32, u32) {
         let activations = self.context_recognizer.drain_dream_activations();
         let known_ids: Vec<u32> = self.context_recognizer.all_known_frame_ids().to_vec();
         let event_id = self.com_next_id;
@@ -2041,6 +2173,7 @@ impl AxiomEngine {
         // Cross-modal bond proposals (Cross_Modal_Binding_V1_0 §4 + CMB-TD-03)
         let exp_domain_id = self.ashti.level_id() * 100 + 9;
         let bond_cmds = self.context_recognizer.drain_cross_modal_bond_commands(exp_domain_id);
+        let (mut ok, mut failed) = (0, 0);
         for cmd in bond_cmds {
             // CMB-TD-03: сохранить событие для axiom-node (frame_a, frame_b, strength).
             // Payload: [0..4]=source_id, [4..8]=target_id, [20..24]=strength (f32 LE).
@@ -2048,8 +2181,13 @@ impl AxiomEngine {
             let frame_b = u32::from_le_bytes(cmd.payload[4..8].try_into().unwrap_or([0; 4]));
             let strength = f32::from_le_bytes(cmd.payload[20..24].try_into().unwrap_or([0; 4]));
             self.pending_cross_modal_bond_events.push((frame_a, frame_b, strength));
-            let _ = self.process_command(&cmd);
+            if self.process_command(&cmd).error_code == error_codes::OK {
+                ok += 1;
+            } else {
+                failed += 1;
+            }
         }
+        (ok, failed)
     }
 
     /// Дрейнировать накопленные cross-modal bond события (CMB-TD-03).

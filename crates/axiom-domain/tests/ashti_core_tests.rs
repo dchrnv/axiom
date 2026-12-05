@@ -283,3 +283,18 @@ fn release_unattended_keeps_locked_and_recent_drops_stale_with_links() {
     assert_eq!(core.release_unattended(maya, 60), 0);
     assert_eq!(core.touch_token(maya, 3, 80), None, "запертый не трогается");
 }
+
+#[test]
+fn remove_views_keeps_sutra_and_drops_view_links() {
+    use axiom_core::{Connection, Token};
+    let mut core = AshtiCore::new(1);
+    core.inject_token(100, Token::new(7, 100, [0, 0, 0], 1)).unwrap();
+    core.inject_token(110, Token::new(7, 110, [0, 0, 0], 1)).unwrap();
+    core.inject_token(110, Token::new(8, 110, [0, 0, 0], 1)).unwrap();
+    core.inject_token(103, Token::new(7, 103, [0, 0, 0], 1)).unwrap();
+    core.inject_connection(110, Connection::new(7, 8, 110, 2)).unwrap();
+    assert_eq!(core.remove_views(7), 2, "Майя и точка ASHTI");
+    assert!(core.find_token_by_sutra_id(100, 7).is_some(), "Сутра не трогается");
+    assert!(core.find_token_by_sutra_id(110, 8).is_some(), "чужой взгляд остаётся");
+    assert_eq!(core.state(core.index_of(110).unwrap()).unwrap().connections.len(), 0);
+}

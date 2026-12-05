@@ -4,7 +4,7 @@
 // DreamCycle — машина стадий сна: Stabilization → Processing → Consolidation.
 // Спецификация: docs/spec/Dream/DREAM_Phase_V1_0.md, раздел 5.
 
-use axiom_core::{STATE_ACTIVE, TOKEN_FLAG_DREAM_REPORT};
+use axiom_core::STATE_ACTIVE;
 use axiom_domain::AshtiCore;
 use axiom_ucl::{BondTokensPayload, InjectFrameAnchorPayload, OpCode, UclCommand};
 
@@ -393,8 +393,6 @@ impl DreamCycle {
             fatigue_after: 0,
         };
         self.stats.record_completed(&report);
-        self.pending_commands
-            .push(build_dream_report_token(&report));
         self.last_report = Some(report);
     }
 
@@ -477,68 +475,6 @@ fn build_promotion_commands(frame: &RestoredFrame, target_domain: u16) -> Vec<Uc
     cmds
 }
 
-// ── DreamReport → UCL token ───────────────────────────────────────────────────
-
-/// Кодирует сводку DreamReport в InjectToken-команду для EXPERIENCE (domain 109).
-///
-/// Формат payload (V1.0, 45 байт из 48):
-/// [0..4]  duration_ticks (u32 LE)
-/// [4]     trigger kind (0=Idle, 1=Fatigue, 2=Explicit)
-/// [5]     wake_reason kind (0=Complete, 1=CriticalSignal, 2=Timeout, 3=Guardian)
-/// [6..10] proposals_processed (u32 LE)
-/// [10..14] proposals_approved (u32 LE)
-/// [14..18] proposals_vetoed   (u32 LE)
-/// [18]    fatigue_before
-/// [19]    fatigue_after
-/// [20..28] started_at_event (u64 LE)
-/// [28..36] ended_at_event   (u64 LE)
-fn build_dream_report_token(report: &DreamReport) -> UclCommand {
-    const EXPERIENCE_DOMAIN: u32 = 109;
-
-    let mut payload = [0u8; 48];
-    payload[0..4].copy_from_slice(&report.duration_ticks.to_le_bytes());
-    payload[4] = trigger_kind_byte(&report.trigger);
-    payload[5] = wake_reason_kind_byte(&report.wake_reason);
-    payload[6..10].copy_from_slice(&report.proposals_processed.to_le_bytes());
-    payload[10..14].copy_from_slice(&report.proposals_approved.to_le_bytes());
-    payload[14..18].copy_from_slice(&report.proposals_vetoed.to_le_bytes());
-    payload[18] = report.fatigue_before;
-    payload[19] = report.fatigue_after;
-    payload[20..28].copy_from_slice(&report.started_at_event.to_le_bytes());
-    payload[28..36].copy_from_slice(&report.ended_at_event.to_le_bytes());
-
-    let mut cmd = UclCommand::new(OpCode::InjectToken, EXPERIENCE_DOMAIN, 50, 0);
-    // Встраиваем payload вручную (InjectTokenPayload слишком маленький для наших нужд,
-    // используем raw payload напрямую через with_raw_payload).
-    cmd.payload.copy_from_slice(&payload);
-    // type_flags закодированы в первых двух байтах через separate InjectTokenPayload —
-    // в V1.0 token_type=1 (generic), тип идентифицируется по TOKEN_FLAG_DREAM_REPORT
-    // которое вызывающий код проверяет в payload[4..6] области type_flags.
-    // Для простоты V1.0 несём TOKEN_FLAG_DREAM_REPORT в payload[36..38].
-    let flag_bytes = TOKEN_FLAG_DREAM_REPORT.to_le_bytes();
-    payload[36] = flag_bytes[0];
-    payload[37] = flag_bytes[1];
-    cmd.payload.copy_from_slice(&payload);
-    cmd
-}
-
-fn trigger_kind_byte(trigger: &SleepTrigger) -> u8 {
-    match trigger {
-        SleepTrigger::Idle { .. } => 0,
-        SleepTrigger::Fatigue { .. } => 1,
-        SleepTrigger::ExplicitCommand { .. } => 2,
-    }
-}
-
-fn wake_reason_kind_byte(reason: &WakeReason) -> u8 {
-    match reason {
-        WakeReason::CycleComplete => 0,
-        WakeReason::CriticalSignal { .. } => 1,
-        WakeReason::Timeout { .. } => 2,
-        WakeReason::GuardianOverride => 3,
-    }
-}
-
 // ── тесты ─────────────────────────────────────────────────────────────────────
 
 #[cfg(test)]
@@ -603,7 +539,7 @@ mod tests {
     }
 
     #[test]
-    fn complete_cycle_produces_report_and_token() {
+    fn complete_cycle_produces_report_without_token() {
         let mut dc = DreamCycle::with_defaults();
         dc.start_cycle(0, 1, make_trigger(), 42);
         let ashti = axiom_domain::AshtiCore::new(1);
@@ -620,10 +556,9 @@ mod tests {
         assert_eq!(report.fatigue_before, 42);
         assert!(matches!(report.wake_reason, WakeReason::CycleComplete));
 
-        // InjectToken-команда для DreamReport
-        let cmds = dc.drain_commands();
-        assert_eq!(cmds.len(), 1, "one DreamReport token command expected");
-        assert_eq!(cmds[0].target_id, 109);
+        // Отчёт — данные (DreamReport), не токен: токен-отчёт в опыте был бы
+        // номером без сущности (AXMONE), а ядро его и так отклоняло.
+        assert!(dc.drain_commands().is_empty(), "команд у пустого цикла нет");
     }
 
     #[test]
