@@ -111,6 +111,8 @@ pub struct Answered {
     pub question: String,
     /// Ответы по повторам (repeat штук).
     pub answers: Vec<String>,
+    /// Время и токены каждого запроса, в том же порядке, что `answers`.
+    pub timings: Vec<Timing>,
     pub passed: bool,
 }
 
@@ -168,6 +170,7 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
         ));
     }
     out.push('\n');
+    out.push_str(&render_speed(results));
 
     for (set, name) in [
         (QuestionSet::InCorpus, "Ответ есть в корпусе"),
@@ -186,6 +189,79 @@ pub fn render_report(info: &RunInfo, results: &[Answered]) -> String {
         }
         out.push('\n');
     }
+    out
+}
+
+// ── Спидометр ────────────────────────────────────────────────────────────────
+
+/// Один запрос к модели: сколько шёл по часам и сколько токенов (если модель сообщила).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Timing {
+    pub secs: f64,
+    pub prompt_tokens: Option<u32>,
+    pub completion_tokens: Option<u32>,
+}
+
+/// Сводка скорости прогона.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedSummary {
+    pub requests: usize,
+    pub total_secs: f64,
+    pub median_secs: f64,
+    pub max_secs: f64,
+    /// Токены ответа и токены/с — только если модель сообщила токены для всех запросов.
+    pub completion_tokens: Option<u64>,
+    pub tokens_per_sec: Option<f64>,
+}
+
+/// Сводка по всем запросам. Медиана, а не среднее: первый запрос часто
+/// включает загрузку модели и не должен тянуть цифру.
+/// Токены/с — токены ответа на всё время запросов (вместе с чтением вопроса).
+pub fn speed_summary(timings: &[Timing]) -> Option<SpeedSummary> {
+    if timings.is_empty() {
+        return None;
+    }
+    let mut secs: Vec<f64> = timings.iter().map(|t| t.secs).collect();
+    secs.sort_by(|a, b| a.total_cmp(b));
+    let n = secs.len();
+    let median_secs = if n % 2 == 1 { secs[n / 2] } else { (secs[n / 2 - 1] + secs[n / 2]) / 2.0 };
+    let total_secs: f64 = secs.iter().sum();
+    let completion_tokens: Option<u64> = timings
+        .iter()
+        .map(|t| t.completion_tokens.map(u64::from))
+        .sum::<Option<u64>>();
+    let tokens_per_sec = completion_tokens
+        .filter(|_| total_secs > 0.0)
+        .map(|tok| tok as f64 / total_secs);
+    Some(SpeedSummary {
+        requests: n,
+        total_secs,
+        median_secs,
+        max_secs: secs[n - 1],
+        completion_tokens,
+        tokens_per_sec,
+    })
+}
+
+fn render_speed(results: &[Answered]) -> String {
+    let all: Vec<Timing> = results.iter().flat_map(|r| r.timings.iter().copied()).collect();
+    let Some(s) = speed_summary(&all) else {
+        return String::new();
+    };
+    let mut out = String::from("## Скорость
+
+");
+    out.push_str(&format!(
+        "- Запросов: {} · всего {:.1} с\n- Секунд на ответ: медиана **{:.2}**, самый долгий {:.2}\n",
+        s.requests, s.total_secs, s.median_secs, s.max_secs
+    ));
+    match (s.completion_tokens, s.tokens_per_sec) {
+        (Some(tok), Some(tps)) => out.push_str(&format!(
+            "- Токенов ответа: {tok} · **{tps:.1} ток/с** (по часам запроса, вместе с чтением вопроса)\n"
+        )),
+        _ => out.push_str("- Токены: модель сообщила не для всех запросов — ток/с не считаю\n"),
+    }
+    out.push('\n');
     out
 }
 
@@ -245,7 +321,13 @@ impl Llm {
             .unwrap_or_default())
     }
 
+    /// Только текст ответа.
     pub fn ask(&self, system: &str, question: &str) -> Result<String, String> {
+        self.ask_timed(system, question).map(|(text, _)| text)
+    }
+
+    /// Ответ и замер запроса: время по часам и токены из `usage`, если модель их сообщила.
+    pub fn ask_timed(&self, system: &str, question: &str) -> Result<(String, Timing), String> {
         let url = format!("{}/chat/completions", self.cfg.base_url);
         let body = serde_json::json!({
             "model": self.model,
@@ -258,6 +340,7 @@ impl Llm {
             "max_tokens": self.cfg.max_tokens,
             "stream": false
         });
+        let started = std::time::Instant::now();
         let v: serde_json::Value = self
             .agent
             .post(&url)
@@ -265,12 +348,17 @@ impl Llm {
             .map_err(|e| format!("запрос к модели не прошёл: {e}"))?
             .into_json()
             .map_err(|e| format!("непонятный ответ модели: {e}"))?;
+        let timing = Timing {
+            secs: started.elapsed().as_secs_f64(),
+            prompt_tokens: v["usage"]["prompt_tokens"].as_u64().map(|n| n as u32),
+            completion_tokens: v["usage"]["completion_tokens"].as_u64().map(|n| n as u32),
+        };
         let text = v["choices"][0]["message"]["content"].as_str().unwrap_or("").trim();
         if text.is_empty() {
             let finish = v["choices"][0]["finish_reason"].as_str().unwrap_or("?");
-            return Ok(format!("{EMPTY_MARK} (finish_reason: {finish})"));
+            return Ok((format!("{EMPTY_MARK} (finish_reason: {finish})"), timing));
         }
-        Ok(text.to_string())
+        Ok((text.to_string(), timing))
     }
 }
 
@@ -318,11 +406,60 @@ mod tests {
             set: QuestionSet::InCorpus,
             question: "?".into(),
             answers: vec!["да".into(), "да ".into()],
+            timings: Vec::new(),
             passed: true,
         };
         assert!(a.repeatable());
         a.answers.push("нет".into());
         assert!(!a.repeatable());
+    }
+
+    fn t(secs: f64, tok: Option<u32>) -> Timing {
+        Timing { secs, prompt_tokens: Some(10), completion_tokens: tok }
+    }
+
+    #[test]
+    fn speed_summary_uses_median_and_counts_tokens_only_when_all_reported() {
+        assert_eq!(speed_summary(&[]), None);
+        // первый запрос — с загрузкой модели, медиана его не замечает
+        let s = speed_summary(&[t(30.0, Some(10)), t(1.0, Some(20)), t(2.0, Some(30))]).unwrap();
+        assert_eq!(s.requests, 3);
+        assert_eq!(s.median_secs, 2.0);
+        assert_eq!(s.max_secs, 30.0);
+        assert_eq!(s.completion_tokens, Some(60));
+        assert!((s.tokens_per_sec.unwrap() - 60.0 / 33.0).abs() < 1e-9);
+        // чётное число — медиана посередине
+        assert_eq!(speed_summary(&[t(1.0, Some(1)), t(3.0, Some(1))]).unwrap().median_secs, 2.0);
+        // модель не сообщила токены хотя бы раз — ток/с не выдумываем
+        let s = speed_summary(&[t(1.0, Some(5)), t(1.0, None)]).unwrap();
+        assert_eq!(s.completion_tokens, None);
+        assert_eq!(s.tokens_per_sec, None);
+    }
+
+    #[test]
+    fn report_has_speed_section() {
+        let cfg = load_config(&repo_root().join("stand/stand.yaml")).unwrap();
+        let info = RunInfo {
+            run: "C",
+            title: "проба",
+            date: "—".into(),
+            model: "m".into(),
+            cfg: &cfg,
+            pack_path: "p",
+            corpus: "c",
+        };
+        let r = Answered {
+            id: "q".into(),
+            set: QuestionSet::InCorpus,
+            question: "?".into(),
+            answers: vec!["да".into(), "да".into()],
+            timings: vec![t(1.5, Some(12)), t(0.5, Some(4))],
+            passed: true,
+        };
+        let report = render_report(&info, &[r]);
+        assert!(report.contains("## Скорость"));
+        assert!(report.contains("медиана **1.00**"));
+        assert!(report.contains("**8.0 ток/с**"));
     }
 
     #[test]

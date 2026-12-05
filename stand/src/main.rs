@@ -60,16 +60,21 @@ fn run_c() -> Result<(), String> {
         print!("  {} … ", q.id);
         let _ = std::io::stdout().flush();
         let mut answers = Vec::new();
+        let mut timings = Vec::new();
         for _ in 0..cfg.repeat.max(1) {
-            answers.push(llm.ask(&pack.system, &q.question)?);
+            let (a, t) = llm.ask_timed(&pack.system, &q.question)?;
+            answers.push(a);
+            timings.push(t);
         }
         let passed = score(q, &answers[0], &cfg.dont_know_markers);
-        println!("{}", if passed { "✓" } else { "✗" });
+        let secs: f64 = timings.iter().map(|t| t.secs).sum();
+        println!("{} ({secs:.1} с)", if passed { "✓" } else { "✗" });
         results.push(Answered {
             id: q.id.clone(),
             set: q.set,
             question: q.question.clone(),
             answers,
+            timings,
             passed,
         });
     }
