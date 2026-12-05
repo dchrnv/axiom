@@ -13,7 +13,7 @@
 //
 // Якоря STATE_LOCKED → позиции фиксированы навечно → кэшируются в правилах при boot.
 
-use crate::sutra_registry::{SourceKind, SutraRegistry};
+use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 use axiom_config::AnchorSet;
 use axiom_domain::DomainState;
 
@@ -107,7 +107,7 @@ pub fn apply_subsystem_gravity(state: &mut DomainState, rules: &[SubsystemGravit
 pub fn build_rules_from_anchor_set(
     anchor_set: &AnchorSet,
     maya_domain_id: u16,
-    registry: &mut SutraRegistry,
+    registry: &SharedSutraRegistry,
 ) -> Vec<SubsystemGravityRule> {
     let mut rules = Vec::new();
 
@@ -153,10 +153,8 @@ pub fn build_rules_from_anchor_set(
 }
 
 /// Якорь подсистемы → sutra_id из реестра. Тот же ключ, что в engine.rs (AXMONE КТ1).
-fn anchor_sutra_id(registry: &mut SutraRegistry, anchor: &axiom_config::Anchor) -> u32 {
-    registry
-        .register(SourceKind::Anchor, crate::sutra_ids::anchor_key("subsystem", anchor))
-        .expect("реестр Сутры заполнен: номера кончились")
+fn anchor_sutra_id(registry: &SharedSutraRegistry, anchor: &axiom_config::Anchor) -> u32 {
+    registry.register(SourceKind::Anchor, crate::sutra_ids::anchor_key("subsystem", anchor))
 }
 
 /// Целочисленный квадратный корень (i64 вход).
@@ -280,7 +278,7 @@ mod tests {
     #[test]
     fn test_rules_from_empty_anchor_set_returns_empty() {
         let set = AnchorSet::empty();
-        let rules = build_rules_from_anchor_set(&set, 110, &mut SutraRegistry::new());
+        let rules = build_rules_from_anchor_set(&set, 110, &SharedSutraRegistry::new());
         assert!(rules.is_empty(), "empty AnchorSet → no rules");
     }
 }

@@ -39,6 +39,7 @@ use crate::over_domain::context_recognizer::conflicts::SubsystemConflict;
 use crate::over_domain::context_recognizer::dilemma_store::{DilemmaStore, DilemmaType};
 
 use super::tension::{compute_tension_score, DILEMMA_THRESHOLD};
+use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 
 /// Тики CR между повторными регистрациями одной пары подсистем как дилеммы (Сигнал A).
 const DETECTION_COOLDOWN_TICKS: u64 = 50;
@@ -122,6 +123,8 @@ pub struct DilemmaDetector {
     last_stress_detected: u64,
     /// Последний тик детектирования Сигнала C per Frame sutra_id (Corpus Callosum).
     last_cc_detected: HashMap<u32, u64>,
+    /// Реестр Сутры уровня — номера кадров дилемм (AXMONE КТ1, шаг 3б).
+    sutra: SharedSutraRegistry,
 }
 
 impl DilemmaDetector {
@@ -132,7 +135,13 @@ impl DilemmaDetector {
             coactivation_window: std::collections::VecDeque::with_capacity(COACTIVATION_WINDOW + 1),
             last_stress_detected: 0,
             last_cc_detected: HashMap::new(),
+            sutra: SharedSutraRegistry::new(),
         }
+    }
+
+    /// Подключить общий реестр Сутры уровня (раздаёт движок).
+    pub fn set_sutra_registry(&mut self, sutra: SharedSutraRegistry) {
+        self.sutra = sutra;
     }
 
     /// Записать активацию подсистемы из record_injection_signal.
@@ -239,8 +248,9 @@ impl DilemmaDetector {
 
         let position = centroid(pair.0, pair.1, subsystem_refs);
         let lineage_hash = pair_lineage_hash(pair.0, pair.1);
-        // 0x4000_0000 префикс отличает Frame дилеммы от разрешённых (0x8000_0000)
-        let proposed_sutra_id = crate::sutra_ids::dilemma_signal_a_id(lineage_hash);
+        // Номер из реестра: вид Dilemma, ключ — lineage_hash + сигнал A (КТ1 3б).
+        let proposed_sutra_id =
+            self.sutra.register(SourceKind::Dilemma, crate::sutra_ids::dilemma_key(lineage_hash, b'A'));
         let mass = (80u8).saturating_add((tension * 120.0) as u8);
 
         let payload = InjectFrameAnchorPayload {
@@ -294,8 +304,9 @@ impl DilemmaDetector {
 
         let position = stress_position(dominant, subsystem_refs);
         let lineage_hash = stress_lineage_hash(dominant, tick, SIGNAL_B_COOLDOWN_TICKS);
-        // 0x5000_0000 префикс отличает Signal B Frame от Signal A (0x4000_0000)
-        let proposed_sutra_id = crate::sutra_ids::dilemma_signal_b_id(lineage_hash);
+        // Номер из реестра: вид Dilemma, ключ — lineage_hash + сигнал B (КТ1 3б).
+        let proposed_sutra_id =
+            self.sutra.register(SourceKind::Dilemma, crate::sutra_ids::dilemma_key(lineage_hash, b'B'));
         let mass = (70u8).saturating_add((intensity * 100.0) as u8);
 
         let payload = InjectFrameAnchorPayload {
@@ -360,7 +371,10 @@ impl DilemmaDetector {
 
             let position = cc_position(conflict.analytic_octant, conflict.synthetic_octant);
             let lineage_hash = cc_lineage_hash(frame_id, tick, SIGNAL_C_COOLDOWN_TICKS);
-            let proposed_sutra_id = crate::sutra_ids::dilemma_signal_c_id(lineage_hash);
+            // Номер из реестра: вид Dilemma, ключ — lineage_hash + сигнал C (КТ1 3б).
+            let proposed_sutra_id = self
+                .sutra
+                .register(SourceKind::Dilemma, crate::sutra_ids::dilemma_key(lineage_hash, b'C'));
             let mass = (60u8).saturating_add((intensity * 100.0) as u8);
 
             let payload = InjectFrameAnchorPayload {
@@ -503,6 +517,23 @@ mod tests {
             natural_tensions: vec![NaturalTension { target: b.to_string(), reason: String::new() }],
         });
         SubsystemDependencies { subsystems: map }
+    }
+
+    /// КТ1 3б: номер кадра дилеммы — из общего реестра Сутры, вид Dilemma.
+    #[test]
+    fn dilemma_frame_id_comes_from_shared_registry() {
+        let shared = crate::sutra_registry::SharedSutraRegistry::new();
+        let mut det = DilemmaDetector::new();
+        det.set_sutra_registry(shared.clone());
+        det.set_dependencies(deps_with_tension("mathematics", "morality"));
+        let mut store = DilemmaStore::new();
+        let c = conflict(SubsystemId::Mathematics, SubsystemId::Morality, 0.9);
+        let cmds = det.detect(Some(c), &mut store, &HashMap::new(), 109, 100);
+        assert_eq!(cmds.len(), 1);
+        // InjectFrameAnchorPayload: lineage_hash[0..8], proposed_sutra_id[8..12]
+        let p = &cmds[0].payload;
+        let id = u32::from_le_bytes([p[8], p[9], p[10], p[11]]);
+        assert!(matches!(shared.source_of(id), Some((SourceKind::Dilemma, _))));
     }
 
     #[test]

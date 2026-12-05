@@ -106,11 +106,11 @@ fn snapshot_round_trip_keeps_registry_and_never_reuses_ids() {
     let mut engine = engine_with_anchors();
     inject_external(&mut engine, LOGIC_ID, [0; 6]);
     let snap = engine.snapshot();
-    let rows_before: Vec<_> = engine.sutra_registry().rows().collect();
+    let rows_before = engine.sutra_registry().rows();
     assert_eq!(snap.sutra_rows, rows_before);
 
     let mut back = AxiomEngine::restore_from(&snap);
-    assert_eq!(back.sutra_registry().rows().collect::<Vec<_>>(), rows_before);
+    assert_eq!(back.sutra_registry().rows(), rows_before);
     assert_eq!(ids_by_domain(&back), ids_by_domain(&engine));
 
     inject_external(&mut back, LOGIC_ID, [0; 6]);
@@ -120,4 +120,86 @@ fn snapshot_round_trip_keeps_registry_and_never_reuses_ids() {
         new_ids.iter().any(|&id| id > max_before),
         "новый токен после загрузки получает новый номер, а не занятый"
     );
+}
+
+// ── КТ1 3б: кадры ────────────────────────────────────────────────────────────
+
+const EXPERIENCE_ID: u16 = 109;
+
+fn frame_anchor_ids(engine: &AxiomEngine, domain: u16) -> Vec<u32> {
+    let idx = engine.ashti.index_of(domain).unwrap();
+    engine
+        .ashti
+        .state(idx)
+        .unwrap()
+        .tokens
+        .iter()
+        .filter(|t| t.type_flags & axiom_core::TOKEN_FLAG_FRAME_ANCHOR != 0)
+        .map(|t| t.sutra_id)
+        .collect()
+}
+
+/// Сценарий из frameweaver_smoke_test: синтаксический узор в MAYA → кадр в EXPERIENCE
+/// → развёртка в LOGIC. Ткач подменён снаружи — движок должен сам подключить ему
+/// свой реестр.
+#[test]
+fn frames_get_ids_from_engine_registry_even_with_replaced_weaver() {
+    use axiom_core::{Connection, FLAG_ACTIVE};
+    use axiom_runtime::{FrameWeaver, FrameWeaverConfig};
+    use axiom_ucl::UnfoldFramePayload;
+
+    let mut engine = AxiomEngine::new();
+    engine.frame_weaver = FrameWeaver::new(FrameWeaverConfig {
+        scan_interval_ticks: 1,
+        stability_threshold: 3,
+        min_participants: 2,
+        ..Default::default()
+    });
+    for (target, layer) in [(20u32, 1u16), (30, 2)] {
+        let mut c = Connection::new(10, target, MAYA_ID, 1);
+        c.link_type = 0x0800 | (layer << 4);
+        c.flags = FLAG_ACTIVE;
+        engine.ashti.inject_connection(MAYA_ID, c).unwrap();
+    }
+    for _ in 0..25 {
+        engine.process_command(&UclCommand::new(OpCode::TickForward, 0, 100, 0));
+    }
+
+    assert!(
+        engine.frame_weaver.uses_sutra_registry(engine.sutra_registry()),
+        "подменённый ткач переподключён к реестру движка"
+    );
+    let anchors = frame_anchor_ids(&engine, EXPERIENCE_ID);
+    assert!(!anchors.is_empty(), "кадр кристаллизовался");
+    for &id in &anchors {
+        assert!(
+            matches!(engine.sutra_registry().source_of(id), Some((SourceKind::Frame, _))),
+            "кадр {id} в EXPERIENCE не из реестра"
+        );
+    }
+
+    // развёртка: копия кадра в LOGIC — свой номер, тоже из реестра
+    for p in [10u32, 20, 30] {
+        if engine.ashti.find_token_by_sutra_id(EXPERIENCE_ID, p).is_none() {
+            engine
+                .ashti
+                .inject_token(EXPERIENCE_ID, axiom_core::Token::new(p, EXPERIENCE_ID, [0; 3], 0))
+                .ok();
+        }
+    }
+    let unfold = UnfoldFramePayload {
+        frame_anchor_id: anchors[0],
+        target_domain_id: LOGIC_ID,
+        unfold_depth: 1,
+        reserved: [0; 41],
+    };
+    let cmd = UclCommand::new(OpCode::UnfoldFrame, 0, 10, 0).with_payload(&unfold);
+    assert!(engine.process_command(&cmd).is_success());
+    let copies = frame_anchor_ids(&engine, LOGIC_ID);
+    assert_eq!(copies.len(), 1);
+    assert_ne!(copies[0], anchors[0], "копия в другом домене — свой номер");
+    assert!(matches!(
+        engine.sutra_registry().source_of(copies[0]),
+        Some((SourceKind::Frame, _))
+    ));
 }

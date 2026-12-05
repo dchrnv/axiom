@@ -109,7 +109,7 @@ pub fn scan_unfinished(fw: &FrameWeaver, causal_time: u64) -> Vec<Impulse> {
         let strength = conf_part.saturating_add(stab_part);
 
         // anchor_id кандидата (proposed sutra_id).
-        let anchor_id = FrameWeaver::proposed_id_from_lineage_hash(candidate.lineage_hash);
+        let anchor_id = fw.proposed_id_from_lineage_hash(candidate.lineage_hash);
 
         impulses.push(Impulse::new(
             ImpulseSource::Unfinished,

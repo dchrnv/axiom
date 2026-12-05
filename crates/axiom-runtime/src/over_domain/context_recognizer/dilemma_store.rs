@@ -230,15 +230,18 @@ impl Default for DilemmaStore {
 /// Генерирует:
 ///   1. InjectToken (Frame-анкер) в `experience_domain_id`
 ///   2. BondTokens — по одной связи на каждый конфликтующий якорь
+///
+/// Номер кадра — из реестра Сутры уровня (вид Frame, ключ — lineage_hash дилеммы; КТ1 3б).
 pub fn crystallize_to_experience_commands(
     record: &DilemmaRecord,
     position: [i16; 3],
     experience_domain_id: u16,
+    sutra: &crate::sutra_registry::SharedSutraRegistry,
 ) -> Vec<UclCommand> {
     debug_assert!(record.resolved, "only resolved dilemmas should be crystallized");
 
     let lineage_hash = dilemma_lineage_hash(record);
-    let proposed_sutra_id = crate::sutra_ids::resolved_dilemma_id(lineage_hash);
+    let proposed_sutra_id = sutra.register(crate::sutra_registry::SourceKind::Frame, lineage_hash);
 
     let mass = (50.0 + record.intensity * 150.0) as u8;
     let temperature = match record.dilemma_type {
@@ -449,7 +452,7 @@ mod tests {
         store.resolve(id, DilemmaResolution::Complementarity);
         let pending = store.drain_pending_crystallizations();
 
-        let cmds = crystallize_to_experience_commands(&pending[0], [1000, 2000, 3000], 109);
+        let cmds = crystallize_to_experience_commands(&pending[0], [1000, 2000, 3000], 109, &crate::sutra_registry::SharedSutraRegistry::new());
         // 1 InjectToken + 3 BondTokens (один на каждый конфликтующий якорь)
         assert_eq!(cmds.len(), 4);
     }
@@ -519,7 +522,7 @@ mod tests {
         let pending = store.drain_pending_crystallizations();
         assert_eq!(pending.len(), 1);
 
-        let cmds = crystallize_to_experience_commands(&pending[0], [0i16; 3], 109);
+        let cmds = crystallize_to_experience_commands(&pending[0], [0i16; 3], 109, &crate::sutra_registry::SharedSutraRegistry::new());
         // Должны быть: InjectFrameAnchor + 2 BondTokens (по одному на каждый anchor)
         assert!(cmds.len() >= 2);
         assert!(!store.has_pending_crystallizations());

@@ -11,6 +11,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Откуда пришёл узор. Пометка в строке реестра, а не биты в номере.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -215,6 +216,69 @@ impl SutraRegistry {
     }
 }
 
+/// Общая ссылка на реестр уровня (КТ1, шаг 3б).
+///
+/// Номер кадра или дилеммы нужен в момент создания команды: связи в том же пакете
+/// ссылаются на него заранее. Поэтому реестр нужен ткачу, детектору дилемм, волнам —
+/// всем, кто раньше пересчитывал номер формулой «хеш → номер». Движок держит одну
+/// ссылку и раздаёт её копии; реестр при этом один.
+///
+/// Клон — это вторая ссылка на тот же реестр, а не копия реестра.
+#[derive(Debug, Clone, Default)]
+pub struct SharedSutraRegistry(Arc<Mutex<SutraRegistry>>);
+
+impl SharedSutraRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn lock(&self) -> MutexGuard<'_, SutraRegistry> {
+        // Реестр не оставляется в полусостоянии: register либо добавил строку целиком,
+        // либо нет — отравленный замок можно брать как есть.
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Номер для (вид, ключ). Номера кончаются только после 4 млрд узоров;
+    /// тогда — громкая остановка, а не тихое переполнение.
+    pub fn register(&self, kind: SourceKind, key: u64) -> u32 {
+        self.lock()
+            .register(kind, key)
+            .expect("реестр Сутры заполнен: номера кончились")
+    }
+
+    pub fn get(&self, kind: SourceKind, key: u64) -> Option<u32> {
+        self.lock().get(kind, key)
+    }
+
+    pub fn source_of(&self, id: u32) -> Option<(SourceKind, u64)> {
+        self.lock().source_of(id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.lock().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.lock().is_empty()
+    }
+
+    /// Строки по порядку номеров — для снимка.
+    pub fn rows(&self) -> Vec<SutraRow> {
+        self.lock().rows().collect()
+    }
+
+    /// Заменить содержимое (восстановление из снимка). Все держатели ссылки
+    /// сразу видят восстановленный реестр.
+    pub fn replace(&self, registry: SutraRegistry) {
+        *self.lock() = registry;
+    }
+
+    /// Две ссылки указывают на один реестр?
+    pub fn same_as(&self, other: &SharedSutraRegistry) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,6 +392,18 @@ mod tests {
             SutraRegistry::from_rows_with_max_id([row(1, 1), row(2, 2)], 1).unwrap_err(),
             RestoreError::TooMany
         );
+    }
+
+    #[test]
+    fn shared_handle_is_one_registry() {
+        let a = SharedSutraRegistry::new();
+        let b = a.clone();
+        let id = a.register(SourceKind::Frame, 7);
+        assert_eq!(b.get(SourceKind::Frame, 7), Some(id), "клон видит то же");
+        assert_eq!(b.register(SourceKind::Frame, 7), id);
+        assert!(a.same_as(&b));
+        b.replace(SutraRegistry::new());
+        assert!(a.is_empty(), "замена видна через любую ссылку");
     }
 
     #[test]

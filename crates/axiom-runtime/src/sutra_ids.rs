@@ -30,6 +30,16 @@ pub(crate) fn anchor_key(scope: &str, anchor: &axiom_config::Anchor) -> u64 {
     fnv1a64(format!("{scope}:{name}").as_bytes())
 }
 
+/// Ключ активной дилеммы для реестра Сутры: lineage_hash и вид сигнала (A/B/C) вместе.
+/// Три сигнала считают lineage_hash разными функциями — вид сигнала в ключе не даёт
+/// им совпасть случайно.
+pub(crate) fn dilemma_key(lineage_hash: u64, signal: u8) -> u64 {
+    let mut bytes = [0u8; 9];
+    bytes[..8].copy_from_slice(&lineage_hash.to_le_bytes());
+    bytes[8] = signal;
+    fnv1a64(&bytes)
+}
+
 /// [КТ1 шаг 3: больше не вызывается движком — номер якоря выдаёт реестр; формула
 /// оставлена для ловушки до шага 5.]
 /// Якорь из конфига (subsystem anchor). Было: engine.rs `fnv1a_anchor_id`
@@ -49,6 +59,7 @@ pub(crate) fn anchor_id(id: &str) -> u32 {
 
 /// Кадр, найденный ткачом (FrameWeaver). Было: `FrameWeaver::proposed_id_from_hash`.
 /// Нижние 32 бита lineage_hash, не 0.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn frame_anchor_id(hash: u64) -> u32 {
     let low = (hash & 0xFFFF_FFFF) as u32;
     if low == 0 {
@@ -59,22 +70,26 @@ pub(crate) fn frame_anchor_id(hash: u64) -> u32 {
 }
 
 /// Активная дилемма, сигнал A (ValueConflict). Было: detector.rs, префикс 0x4000_0000.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn dilemma_signal_a_id(lineage_hash: u64) -> u32 {
     ((lineage_hash >> 32) as u32) | 0x4000_0000
 }
 
 /// Активная дилемма, сигнал B (стресс). Было: detector.rs, префикс 0x5000_0000.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn dilemma_signal_b_id(lineage_hash: u64) -> u32 {
     ((lineage_hash >> 32) as u32) | 0x5000_0000
 }
 
 /// Активная дилемма, сигнал C (corpus callosum). Было: detector.rs, префикс 0x6000_0000.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn dilemma_signal_c_id(lineage_hash: u64) -> u32 {
     ((lineage_hash >> 32) as u32) | 0x6000_0000
 }
 
 /// Разрешённая дилемма, кристаллизация в EXPERIENCE. Было: dilemma_store.rs,
 /// префикс 0x8000_0000.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn resolved_dilemma_id(lineage_hash: u64) -> u32 {
     ((lineage_hash >> 32) as u32) | 0x8000_0000
 }

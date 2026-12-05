@@ -297,12 +297,12 @@ fn test_sutra_registry_survives_save_and_load() {
     for _ in 0..3 {
         assert!(engine.process_command(&inject_cmd()).is_success());
     }
-    let rows: Vec<_> = engine.sutra_registry().rows().collect();
+    let rows = engine.sutra_registry().rows();
     assert_eq!(rows.len(), 3);
 
     save(&engine, &dir, &WriteOptions::default()).expect("save failed");
     let mut loaded = load(&dir).expect("load failed").engine;
-    assert_eq!(loaded.sutra_registry().rows().collect::<Vec<_>>(), rows);
+    assert_eq!(loaded.sutra_registry().rows(), rows);
 
     // новый токен после загрузки — новый номер, занятые не переиспользуются
     assert!(loaded.process_command(&inject_cmd()).is_success());

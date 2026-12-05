@@ -29,6 +29,7 @@ use axiom_ucl::{
 };
 
 use crate::over_domain::dream_phase::cycle::{DreamProposal, DreamProposalKind};
+use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 use crate::over_domain::traits::{
     CrystallizationProposal, OverDomainComponent, OverDomainError, PromotionProposal, Weaver,
     WeaverId,
@@ -397,6 +398,9 @@ pub struct FrameWeaver {
     /// Иерархия композиций Frame (V7-A1).
     pub composition_store: FrameCompositionStore,
     pub stats: FrameWeaverStats,
+    /// Реестр Сутры уровня — номера кадров (AXMONE КТ1, шаг 3б). Движок раздаёт
+    /// общую ссылку; отдельно созданный ткач держит свой реестр.
+    sutra: SharedSutraRegistry,
 }
 
 impl FrameWeaver {
@@ -412,7 +416,18 @@ impl FrameWeaver {
             anchor_shell_refs: Vec::new(),
             composition_store: FrameCompositionStore::default(),
             stats: FrameWeaverStats::default(),
+            sutra: SharedSutraRegistry::new(),
         }
+    }
+
+    /// Подключить общий реестр Сутры уровня (раздаёт движок).
+    pub fn set_sutra_registry(&mut self, sutra: SharedSutraRegistry) {
+        self.sutra = sutra;
+    }
+
+    /// Берёт ли ткач номера у этого реестра.
+    pub fn uses_sutra_registry(&self, sutra: &SharedSutraRegistry) -> bool {
+        self.sutra.same_as(sutra)
     }
 
     /// Синхронизировать ShellRegistry из AxiomEngine (после inject_anchor_tokens).
@@ -460,14 +475,14 @@ impl FrameWeaver {
     }
 
     /// Вычислить предполагаемый anchor sutra_id из lineage_hash кандидата (для Waves).
-    pub fn proposed_id_from_lineage_hash(hash: u64) -> u32 {
-        Self::proposed_id_from_hash(hash)
+    pub fn proposed_id_from_lineage_hash(&self, hash: u64) -> u32 {
+        self.proposed_id_from_hash(hash)
     }
 
     pub fn active_candidate_anchor_ids(&self) -> Vec<u32> {
         self.candidates
             .values()
-            .map(|c| Self::proposed_id_from_hash(c.lineage_hash))
+            .map(|c| self.proposed_id_from_hash(c.lineage_hash))
             .collect()
     }
 
@@ -551,10 +566,11 @@ impl FrameWeaver {
         ]
     }
 
-    /// Детерминированный proposed_sutra_id из lineage_hash (нижние 32 бита, не 0).
-    /// Формула переехала в `sutra_ids::frame_anchor_id` (AXMONE КТ1).
-    fn proposed_id_from_hash(hash: u64) -> u32 {
-        crate::sutra_ids::frame_anchor_id(hash)
+    /// Номер кадра по lineage_hash — из реестра Сутры (вид Frame; AXMONE КТ1, шаг 3б).
+    /// Тот же hash — тот же номер; номер выдаётся при первом обращении (в том числе
+    /// для прогноза номера ещё не кристаллизованного кандидата).
+    fn proposed_id_from_hash(&self, hash: u64) -> u32 {
+        self.sutra.register(SourceKind::Frame, hash)
     }
 
     /// Есть ли Frame с данным lineage_hash в EXPERIENCE?
@@ -689,7 +705,7 @@ impl FrameWeaver {
         candidate: &FrameCandidate,
         experience_domain: u16,
     ) -> Vec<UclCommand> {
-        let proposed_sutra_id = Self::proposed_id_from_hash(candidate.lineage_hash);
+        let proposed_sutra_id = self.proposed_id_from_hash(candidate.lineage_hash);
         let mass = (candidate.participants.len() as u8)
             .saturating_mul(16)
             .max(32);
@@ -759,13 +775,14 @@ impl FrameWeaver {
 
     #[allow(dead_code)]
     fn build_promotion_commands(
+        &self,
         candidate: &FrameCandidate,
         experience_anchor_id: u32,
         sutra_domain: u16,
     ) -> Vec<UclCommand> {
         // Новый уникальный ID для SUTRA-анкера (отличается от EXPERIENCE-анкера)
         let proposed_sutra_id =
-            Self::proposed_id_from_hash(candidate.lineage_hash.wrapping_add(0xDEAD_BEEF_0000_0000));
+            self.proposed_id_from_hash(candidate.lineage_hash.wrapping_add(0xDEAD_BEEF_0000_0000));
 
         let anchor_payload = InjectFrameAnchorPayload {
             lineage_hash: candidate.lineage_hash,
@@ -1156,7 +1173,7 @@ impl OverDomainComponent for FrameWeaver {
                     .unwrap_or_default();
                 candidate.composed_of = composed_of;
 
-                let new_anchor_id = Self::proposed_id_from_hash(candidate.lineage_hash);
+                let new_anchor_id = self.proposed_id_from_hash(candidate.lineage_hash);
                 if !candidate.composed_of.is_empty() {
                     self.composition_store.record(new_anchor_id, candidate.composed_of.clone());
                 }
@@ -1406,16 +1423,24 @@ mod tests {
 
     // ── proposed_id_from_hash ───────────────────────────────────────────────
 
+    // КТ1 3б: номер больше не формула (нижние 32 бита hash), а строка реестра Сутры.
+
     #[test]
-    fn proposed_id_nonzero_when_low_bits_are_zero() {
-        let id = FrameWeaver::proposed_id_from_hash(0xDEAD_BEEF_0000_0000);
-        assert_eq!(id, 1);
+    fn proposed_id_same_hash_same_id_never_zero() {
+        let fw = FrameWeaver::with_default_config();
+        let a = fw.proposed_id_from_hash(0xDEAD_BEEF_0000_0000);
+        assert_ne!(a, 0);
+        assert_eq!(fw.proposed_id_from_hash(0xDEAD_BEEF_0000_0000), a);
+        assert_ne!(fw.proposed_id_from_hash(0x0000_0000_0000_ABCD), a);
     }
 
     #[test]
-    fn proposed_id_uses_low_32_bits() {
-        let id = FrameWeaver::proposed_id_from_hash(0x0000_0000_0000_ABCD);
-        assert_eq!(id, 0xABCD);
+    fn proposed_id_comes_from_shared_registry() {
+        let shared = SharedSutraRegistry::new();
+        let mut fw = FrameWeaver::with_default_config();
+        fw.set_sutra_registry(shared.clone());
+        let id = fw.proposed_id_from_hash(0xABCD);
+        assert_eq!(shared.source_of(id), Some((SourceKind::Frame, 0xABCD)));
     }
 
     // ── scan_state ──────────────────────────────────────────────────────────
@@ -1621,7 +1646,7 @@ mod tests {
             let maya = ashti.state(ashti.index_of(110).unwrap()).unwrap();
             fw.scan_state(maya, 110)[0].lineage_hash
         };
-        let proposed_id = FrameWeaver::proposed_id_from_hash(hash);
+        let proposed_id = fw.proposed_id_from_hash(hash);
 
         // Посадить анкер в EXPERIENCE заранее
         let mut anchor = Token::new(proposed_id, 109, [0; 3], 1);
@@ -2418,7 +2443,7 @@ mod tests {
             let maya = ashti.state(ashti.index_of(110).unwrap()).unwrap();
             fw.scan_state_pub(maya, 110)[0].lineage_hash
         };
-        let new_anchor_id = FrameWeaver::proposed_id_from_hash(new_hash);
+        let new_anchor_id = fw.proposed_id_from_hash(new_hash);
         let parents = fw.composition_store.get(new_anchor_id);
         assert!(parents.is_some());
         assert!(parents.unwrap().contains(&20));

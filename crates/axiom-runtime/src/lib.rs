@@ -67,4 +67,6 @@ pub use over_domain::{FatigueSnapshot, FatigueTracker, FatigueWeights, IdleTrack
 pub use over_domain::{FrameWeaver, FrameWeaverConfig, FrameWeaverStats};
 pub use result::{ProcessingPath, ProcessingResult};
 pub use snapshot::{DomainSnapshot, EngineSnapshot};
-pub use sutra_registry::{RegistryFull, RestoreError, SourceKind, SutraRegistry, SutraRow};
+pub use sutra_registry::{
+    RegistryFull, RestoreError, SharedSutraRegistry, SourceKind, SutraRegistry, SutraRow,
+};

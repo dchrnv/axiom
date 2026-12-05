@@ -20,7 +20,7 @@ use crate::over_domain::{
     WAVES_TICK_INTERVAL, WeaverId,
 };
 use crate::snapshot::{DomainSnapshot, EngineSnapshot};
-use crate::sutra_registry::{SourceKind, SutraRegistry};
+use crate::sutra_registry::{SharedSutraRegistry, SourceKind, SutraRegistry};
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Event, Token, FLAG_ACTIVE};
 use axiom_domain::AshtiCore;
@@ -175,7 +175,7 @@ pub struct AxiomEngine {
     /// Глобальный COM-счётчик: монотонный источник event_id
     pub com_next_id: u64,
     /// Реестр Сутры уровня — единственное место выдачи sutra_id (AXMONE КТ1).
-    sutra_registry: SutraRegistry,
+    sutra_registry: SharedSutraRegistry,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -291,13 +291,13 @@ impl AxiomEngine {
             genome.membrane_blend_factor,
         );
 
-        Ok(Self {
+        let mut engine = Self {
             genome: Arc::clone(&genome),
             ashti,
             guardian: Guardian::new(genome),
             pending_events: Vec::new(),
             com_next_id: 1,
-            sutra_registry: SutraRegistry::new(),
+            sutra_registry: SharedSutraRegistry::new(),
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -332,7 +332,28 @@ impl AxiomEngine {
             waves,
             pending_cross_modal_bond_events: Vec::new(),
             subsystem_gravity_rules: Vec::new(),
-        })
+        };
+        engine.wire_sutra_registry();
+        Ok(engine)
+    }
+
+    /// Раздать общую ссылку на реестр Сутры тем, кто выдаёт номера при создании
+    /// команд (AXMONE КТ1, шаг 3б): ткачу кадров и распознавателю контекста (дилеммы).
+    fn wire_sutra_registry(&mut self) {
+        self.frame_weaver.set_sutra_registry(self.sutra_registry.clone());
+        self.context_recognizer.set_sutra_registry(self.sutra_registry.clone());
+    }
+
+    /// `frame_weaver` и `context_recognizer` — открытые поля, их можно подменить снаружи
+    /// (так делают тесты). Подменённый компонент пришёл бы со своим пустым реестром
+    /// и повёл бы номера отдельным счётом. Поэтому перед каждой командой — проверка
+    /// (два сравнения указателей) и переподключение при расхождении.
+    fn ensure_sutra_wiring(&mut self) {
+        if !self.frame_weaver.uses_sutra_registry(&self.sutra_registry)
+            || !self.context_recognizer.uses_sutra_registry(&self.sutra_registry)
+        {
+            self.wire_sutra_registry();
+        }
     }
 
     /// Создать новый Engine с захардкоженным Ashti_Core Genome.
@@ -349,8 +370,8 @@ impl AxiomEngine {
         id
     }
 
-    /// Реестр Сутры уровня (только чтение).
-    pub fn sutra_registry(&self) -> &SutraRegistry {
+    /// Реестр Сутры уровня — общая ссылка (клон указывает на тот же реестр).
+    pub fn sutra_registry(&self) -> &SharedSutraRegistry {
         &self.sutra_registry
     }
 
@@ -359,9 +380,7 @@ impl AxiomEngine {
     /// Номера кончаются только после 4 млрд узоров; тогда — громкая остановка,
     /// а не тихое переполнение.
     pub(crate) fn sutra_id(&mut self, kind: SourceKind, key: u64) -> u32 {
-        self.sutra_registry
-            .register(kind, key)
-            .expect("реестр Сутры заполнен: номера кончились")
+        self.sutra_registry.register(kind, key)
     }
 
     /// Число доменов в Engine (всегда 11 — AshtiCore фиксирован)
@@ -583,7 +602,7 @@ impl AxiomEngine {
             com_next_id: self.com_next_id,
             tick_count: self.tick_count,
             created_at: horizon,
-            sutra_rows: self.sutra_registry.rows().collect(),
+            sutra_rows: self.sutra_registry.rows(),
         }
     }
 
@@ -627,8 +646,11 @@ impl AxiomEngine {
         // Реестр Сутры: без него после загрузки пустой реестр выдал бы номера,
         // уже занятые восстановленными токенами. Строки из snapshot() всегда верны;
         // строки с диска axiom-persist проверяет до вызова restore_from.
-        engine.sutra_registry = SutraRegistry::from_rows(snapshot.sutra_rows.iter().copied())
-            .expect("строки реестра Сутры в снимке испорчены");
+        // replace, а не новая ссылка: ткач и дилеммы держат ту же ссылку.
+        engine.sutra_registry.replace(
+            SutraRegistry::from_rows(snapshot.sutra_rows.iter().copied())
+                .expect("строки реестра Сутры в снимке испорчены"),
+        );
 
         // Восстанавливаем COM-счётчик и tick_count: монотонность гарантирована
         if snapshot.com_next_id > 0 {
@@ -641,6 +663,7 @@ impl AxiomEngine {
 
     /// Обработать UCL-команду
     pub fn process_command(&mut self, cmd: &UclCommand) -> UclResult {
+        self.ensure_sutra_wiring();
         let opcode = match opcode_from_u16(cmd.opcode) {
             Some(op) => op,
             None => {
@@ -1100,16 +1123,12 @@ impl AxiomEngine {
 
         // Создать копию анкера в target_domain
         let event_id = self.next_event_id();
-        let new_anchor_id = {
-            let low = (restored.anchor.lineage_hash
-                ^ (target_domain as u64).wrapping_mul(0x9e3779b97f4a7c15))
-                as u32;
-            if low == 0 {
-                1
-            } else {
-                low
-            }
-        };
+        // AXMONE КТ1 3б: копия кадра в другом домене — свой номер из реестра
+        // (вид Frame, ключ — lineage_hash, смешанный с доменом, как было в формуле).
+        let new_anchor_id = self.sutra_id(
+            SourceKind::Frame,
+            restored.anchor.lineage_hash ^ (target_domain as u64).wrapping_mul(0x9e3779b97f4a7c15),
+        );
         let mut new_anchor = restored.anchor;
         new_anchor.sutra_id = new_anchor_id;
         new_anchor.domain_id = target_domain;
@@ -1875,6 +1894,8 @@ impl AxiomEngine {
     pub fn apply_anchor_set(&mut self, anchor_set: &axiom_config::AnchorSet) {
         use crate::over_domain::ContextRecognizer;
         self.context_recognizer = ContextRecognizer::from_anchor_set(anchor_set);
+        // новый распознаватель — снова раздать ему общую ссылку на реестр
+        self.context_recognizer.set_sutra_registry(self.sutra_registry.clone());
     }
 
     /// Установить MetaDetector с загруженными примитивами.
@@ -2029,7 +2050,7 @@ impl AxiomEngine {
         // Subsystem gravity rules (PRIM-TD-03): построить из AnchorSet при boot.
         let maya_id = self.ashti.level_id() * 100 + 10;
         self.subsystem_gravity_rules =
-            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &mut self.sutra_registry);
+            crate::subsystem_gravity::build_rules_from_anchor_set(anchor_set, maya_id, &self.sutra_registry);
 
         injected
     }

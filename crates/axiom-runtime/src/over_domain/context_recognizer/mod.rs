@@ -129,6 +129,8 @@ pub struct ContextRecognizer {
     /// Разрешённые дилеммы ожидающие создания TensionTrace в Experience.
     /// Дрейнится engine.rs после on_tick → add_tension_trace(temperature=255).
     pending_resolution_tensions: Vec<u64>,
+    /// Реестр Сутры уровня — общая ссылка (AXMONE КТ1, шаг 3б).
+    sutra: crate::sutra_registry::SharedSutraRegistry,
 }
 
 impl ContextRecognizer {
@@ -164,7 +166,20 @@ impl ContextRecognizer {
             dilemma_detector: DilemmaDetector::new(),
             cross_modal_detector: CrossModalDetector::new(),
             pending_resolution_tensions: Vec::new(),
+            sutra: crate::sutra_registry::SharedSutraRegistry::new(),
         }
+    }
+
+    /// Подключить общий реестр Сутры уровня (раздаёт движок): номера кадров дилемм
+    /// выдаются при создании команд (AXMONE КТ1, шаг 3б).
+    pub fn set_sutra_registry(&mut self, sutra: crate::sutra_registry::SharedSutraRegistry) {
+        self.dilemma_detector.set_sutra_registry(sutra.clone());
+        self.sutra = sutra;
+    }
+
+    /// Берёт ли распознаватель номера у этого реестра.
+    pub fn uses_sutra_registry(&self, sutra: &crate::sutra_registry::SharedSutraRegistry) -> bool {
+        self.sutra.same_as(sutra)
     }
 
     pub fn pending_resolution_tensions_len(&self) -> usize {
@@ -717,7 +732,7 @@ impl OverDomainComponent for ContextRecognizer {
             let pending = self.dilemma_store.drain_pending_crystallizations();
             for rec in &pending {
                 let cmds =
-                    crystallize_to_experience_commands(rec, [0i16; 3], exp_domain_id);
+                    crystallize_to_experience_commands(rec, [0i16; 3], exp_domain_id, &self.sutra);
                 dilemma_cmds.extend(cmds);
                 // После кристаллизации регистрируем TensionTrace — след разрешённой дилеммы.
                 // temperature=255 → след живёт ~255 тиков (TENSION_DECAY=1), виден OBS-снапшотом.
