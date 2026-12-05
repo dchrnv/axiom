@@ -23,6 +23,7 @@ const MODULES: &[(&str, &str)] = &[
         "crates/axiom-runtime/src/receiving/PASSPORT.md",
         "crates/axiom-runtime/src/receiving",
     ),
+    ("crates/axiom-port/PASSPORT.md", "crates/axiom-port/src"),
 ];
 
 const REQUIRED: &[&str] = &[

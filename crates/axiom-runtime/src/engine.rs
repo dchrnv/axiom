@@ -922,7 +922,10 @@ impl AxiomEngine {
         let is_node = matches!(opcode, Some(OpCode::InjectNode));
 
         if (is_inject || is_node) && self.arbiter_ready() {
-            self.had_intake_this_tick = true;
+            // Узел отмечает вход сам, когда принят (admit_node).
+            if is_inject {
+                self.had_intake_this_tick = true;
+            }
             // Вход: старый InjectToken (номер по событию) или узел через приёмную.
             let (token, event_id, maya_mass, maya_temperature, target_domain_id, answer) = if is_node {
                 match self.admit_node(cmd) {
@@ -1219,6 +1222,9 @@ impl AxiomEngine {
         }
 
         let flag = if known { node_answer::KNOWN } else { node_answer::NEW };
+        // Вход был — только если узел принят: отказ входом не считается, иначе
+        // усталая приёмная никогда не увидит тика без входа и не уснёт.
+        self.had_intake_this_tick = true;
         Ok(AdmittedNode { token, answer: (id, flag), fatigue: self.receiving.fatigue() as u8 })
     }
 

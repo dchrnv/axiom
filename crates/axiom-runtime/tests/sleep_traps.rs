@@ -118,7 +118,25 @@ fn reserve_sleeps_at_first_idle() {
         engine.process_command(&node(k));
     }
     tick(&mut engine);
-    assert_eq!(engine.sleep_state(), DreamPhaseState::FallingAsleep);
+    assert_eq!(engine.sleep_state(), DreamPhaseState::Wake, "тик с входом — не простой");
+    let r = engine.process_command(&node(10));
+    assert_eq!(r.error_code, 1005, "запас: отказ входом не считается");
+    tick(&mut engine);
+    assert_eq!(engine.sleep_state(), DreamPhaseState::FallingAsleep, "первый тик без входа — сон");
+}
+
+/// Дверь отмечает вход: под сплошной подачей ядро не считает себя в простое и не
+/// засыпает по расписанию планировщика.
+#[test]
+fn steady_door_intake_keeps_awake() {
+    let mut engine = AxiomEngine::new();
+    for t in 0..5_000u64 {
+        let r = engine.process_command(&node(1 + t % 50));
+        assert_eq!(r.error_code, 0);
+        tick(&mut engine);
+    }
+    assert_eq!(engine.dream_phase_stats.total_sleeps, 0);
+    assert_eq!(engine.sleep_state(), DreamPhaseState::Wake);
 }
 
 /// Конец сессии — сон, отдых и пробуждение обычным порядком.

@@ -14,4 +14,5 @@ path = "src/main.rs"
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
+axiom-port = { path = "../crates/axiom-port" }
 ureq = { version = "2", features = ["json"] }

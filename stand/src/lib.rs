@@ -3,6 +3,9 @@
 //
 // Стенд Аксиома. Паспорт: stand/PASSPORT.md.
 
+pub mod run_a;
+pub mod sieve;
+
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 

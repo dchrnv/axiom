@@ -5,6 +5,8 @@
 //
 //   cargo run -p axiom-stand -- check   связь с LM Studio, список моделей
 //   cargo run -p axiom-stand -- c       прогон C: модель отдельно
+//   cargo run --release -p axiom-stand -- a <файлы…> [--slow] [--per-tick N]
+//                                       прогон A: Аксиом на сырых корпусах
 
 use axiom_stand::*;
 use std::io::Write;
@@ -14,11 +16,12 @@ fn main() {
     let result = match cmd.as_str() {
         "check" => check(),
         "c" | "C" => run_c(),
-        "a" | "A" | "b" | "B" | "d" | "D" | "e" | "E" => Err(format!(
-            "прогон {} ещё не собран. Готов: c (модель отдельно).",
+        "a" | "A" => run_a(),
+        "b" | "B" | "d" | "D" | "e" | "E" => Err(format!(
+            "прогон {} ещё не собран. Готовы: a (сырые корпуса), c (модель отдельно).",
             cmd.to_uppercase()
         )),
-        _ => Err("команды: check — связь с моделью; c — прогон C (модель отдельно)".into()),
+        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A; c — прогон C (модель отдельно)".into()),
     };
     if let Err(e) = result {
         eprintln!("\n✗ {e}");
@@ -100,6 +103,58 @@ fn run_c() -> Result<(), String> {
     std::fs::write(&path, &report).map_err(|e| format!("{}: {e}", path.display()))?;
 
     println!("\n{}", report.split("## Ответ есть").next().unwrap_or(""));
+    println!("Отчёт: {}", path.display());
+    Ok(())
+}
+
+fn run_a() -> Result<(), String> {
+    use axiom_stand::run_a::*;
+    let args: Vec<String> = std::env::args().skip(2).collect();
+    let mut cfg = RunAConfig::default();
+    let mut files = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--slow" => cfg.slow_path = true,
+            "--per-tick" => {
+                i += 1;
+                cfg.nodes_per_tick = args.get(i).and_then(|v| v.parse().ok()).ok_or("--per-tick N")?;
+            }
+            f => files.push(std::path::PathBuf::from(f)),
+        }
+        i += 1;
+    }
+    if files.is_empty() {
+        return Err("прогон A: укажи файлы корпусов".into());
+    }
+    let root = repo_root();
+    let mut results = Vec::new();
+    for f in &files {
+        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        print!("  {name} ({} байт) … ", bytes.len());
+        let _ = std::io::stdout().flush();
+        let port = axiom_port::Port::new(&root.join("config"))?.with_slow_path(cfg.slow_path);
+        let r = run_corpus(port, &name, &bytes, &cfg);
+        println!(
+            "{:.1} с, {:.0} узлов/с, различных {}, NEW {}, снов {}",
+            r.secs,
+            r.nodes_per_sec(),
+            r.distinct,
+            r.new_total,
+            r.view_end.sleeps
+        );
+        results.push(r);
+    }
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let report = render_report_a(&format!("{} UTC", utc_stamp(secs)), &cfg, &results);
+    let dir = root.join("stand/reports");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let path = dir.join(format!("{}-A.md", utc_stamp(secs).replace([' ', ':'], "-")));
+    std::fs::write(&path, &report).map_err(|e| format!("{}: {e}", path.display()))?;
     println!("Отчёт: {}", path.display());
     Ok(())
 }
