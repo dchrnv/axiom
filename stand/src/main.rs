@@ -11,6 +11,8 @@
 //                                       прогон B: то же, что A, энкодер — axmg
 //   cargo run --release -p axiom-stand -- acc <файлы…> [--axmg] [--slow] [--per-tick N] [--idle N]
 //                                       накопление: корпуса подряд в одно ядро
+//   cargo run --release -p axiom-stand -- d <вопросы.yaml> <файлы…> [--no-model] [--per-tick N] [--idle N]
+//                                       прогон D: модель с подсказкой из памяти (axmg и Сутра)
 
 use axiom_stand::*;
 use std::io::Write;
@@ -23,11 +25,12 @@ fn main() {
         "a" | "A" => run_a(false),
         "b" | "B" => run_a(true),
         "acc" | "ACC" => run_acc(),
-        "d" | "D" | "e" | "E" => Err(format!(
-            "прогон {} ещё не собран. Готовы: a (сырые корпуса, сито), b (сырые корпуса, axmg), acc (накопление), c (модель отдельно).",
+        "d" | "D" => run_d(),
+        "e" | "E" => Err(format!(
+            "прогон {} ещё не собран. Готовы: a (сырые корпуса, сито), b (сырые корпуса, axmg), acc (накопление), c (модель отдельно), d (модель с подсказкой из памяти).",
             cmd.to_uppercase()
         )),
-        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A (сито); b <файлы…> — прогон B (axmg); acc <файлы…> [--axmg] — накопление; c — прогон C (модель отдельно)".into()),
+        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A (сито); b <файлы…> — прогон B (axmg); acc <файлы…> [--axmg] — накопление; c — прогон C (модель отдельно); d <вопросы.yaml> <файлы…> [--no-model] — прогон D".into()),
     };
     if let Err(e) = result {
         eprintln!("\n✗ {e}");
@@ -221,4 +224,76 @@ fn run_a(axmg_flag: bool) -> Result<(), String> {
     let stamp = stamp_now();
     let suffix = format!("{}{}", if axmg { "B" } else { "A" }, if cfg.slow_path { "-slow" } else { "" });
     write_report(&suffix, &render_report_a(&format!("{stamp} UTC"), &cfg, &results), &stamp)
+}
+
+fn run_d() -> Result<(), String> {
+    use axiom_stand::run_d::*;
+    let mut args: Vec<String> = std::env::args().skip(2).collect();
+    let no_model = args.iter().any(|a| a == "--no-model");
+    args.retain(|a| a != "--no-model");
+    if args.is_empty() {
+        return Err("d <вопросы.yaml> <файлы…> [--no-model]".into());
+    }
+    let pack_arg = args.remove(0);
+    let root = repo_root();
+    let pack_path = if std::path::Path::new(&pack_arg).exists() { pack_arg.clone().into() } else { root.join(&pack_arg) };
+    let pack = load_pack(&pack_path)?;
+    let cfg = config()?;
+    // остальные флаги — как у a / b
+    let mut a_cfg = axiom_stand::run_a::RunAConfig::default();
+    let mut files = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--idle" => {
+                i += 1;
+                a_cfg.idle_ticks = args.get(i).and_then(|v| v.parse().ok()).ok_or("--idle N")?;
+            }
+            "--per-tick" => {
+                i += 1;
+                a_cfg.nodes_per_tick = args.get(i).and_then(|v| v.parse().ok()).ok_or("--per-tick N")?;
+            }
+            f => files.push(std::path::PathBuf::from(f)),
+        }
+        i += 1;
+    }
+    if files.is_empty() {
+        return Err("укажи файлы корпусов".into());
+    }
+    let llm = if no_model { None } else { Some(Llm::connect(&cfg.llm)?) };
+    let mut corpora = Vec::new();
+    for f in &files {
+        let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
+        let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        corpora.push((name, bytes));
+    }
+    println!("Прогон D: заливка {} корпусов через axmg …", corpora.len());
+    let started = std::time::Instant::now();
+    let port = axiom_port::Port::new(&root.join("config"))?;
+    let (_port, mem, budget) = load(port, &corpora, &a_cfg);
+    let load_secs = started.elapsed().as_secs_f64();
+    let sutra_links: usize = mem.sutra.wholes.values().map(|w| w.len()).sum();
+    println!(
+        "Память: {:.0} с; в Сутре ключей axmg {}, связей {}. Вопросы ({}):",
+        load_secs,
+        mem.sutra.in_sutra.len(),
+        sutra_links,
+        if llm.is_some() { "✓/✗ по путям" } else { "+ — ответ в подсказке, по путям" }
+    );
+    let qs = ask_all(&mem, &pack, &cfg, llm.as_ref())?;
+    let stamp = stamp_now();
+    let info = DInfo {
+        date: format!("{stamp} UTC"),
+        model: llm.as_ref().map(|l| l.model.clone()),
+        pack_path: &pack_arg,
+        corpora: corpora.iter().map(|(n, _)| n.clone()).collect(),
+        budget,
+        sutra_keys: mem.sutra.in_sutra.len(),
+        sutra_links,
+        load_secs,
+        cfg: &cfg.d,
+    };
+    let report = render(&info, &qs);
+    println!("\n{}", report.split("## Вопросы").next().unwrap_or(""));
+    write_report(if no_model { "D-hints" } else { "D" }, &report, &stamp)
 }

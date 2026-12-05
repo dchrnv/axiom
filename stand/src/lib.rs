@@ -5,6 +5,7 @@
 
 pub mod accumulate;
 pub mod encoder;
+pub mod run_d;
 pub mod run_a;
 pub mod sieve;
 
@@ -31,6 +32,9 @@ pub struct StandConfig {
     pub questions: String,
     pub reports_dir: String,
     pub dont_know_markers: Vec<String>,
+    /// Настройки прогона D.
+    #[serde(default)]
+    pub d: run_d::DConfig,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -55,6 +59,9 @@ pub struct Question {
 pub struct QuestionPack {
     pub corpus: String,
     pub system: String,
+    /// Строка перед подсказкой (прогон D).
+    #[serde(default)]
+    pub context_intro: String,
     pub questions: Vec<Question>,
 }
 

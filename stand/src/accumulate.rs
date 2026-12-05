@@ -70,7 +70,7 @@ pub struct AccResult {
 }
 
 /// Прожить тики, пока ядро не проснётся после конца сессии.
-fn sleep_through_session_end(port: &mut Port, limit: u32) {
+pub fn sleep_through_session_end(port: &mut Port, limit: u32) {
     port.end_session();
     for _ in 0..limit {
         if port.sleep_state() == DreamPhaseState::Wake {

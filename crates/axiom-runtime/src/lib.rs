@@ -49,7 +49,7 @@ pub use broadcast::LastDreamSummary;
 pub use broadcast::{ConnectionSnapshot, DomainDetailSnapshot, TokenSnapshot};
 pub use channel::{Channel, ChannelBatchResult};
 pub use engine::{
-    domain_name, AnchorLoadReport, AnchorRefusal, AxiomEngine, AxiomError, Place, SleepTransfer, TickSchedule,
+    domain_name, AnchorLoadReport, LINK_PART_OF, AnchorRefusal, AxiomEngine, AxiomError, Place, SleepTransfer, TickSchedule,
 };
 pub use subsystem_gravity::SubsystemGravityRule;
 pub use gateway::Gateway;

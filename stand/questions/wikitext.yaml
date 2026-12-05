@@ -1,0 +1,42 @@
+# Question set for wikitext_2_train.txt (English Wikipedia articles).
+# Facts are taken from less known articles; the model may still know some of them —
+# run "без подсказки" shows which.
+# set: in_corpus — the answer is in the corpus (check: answer contains one of expect)
+#      not_in_corpus — not in the corpus (correct: "I don't know")
+corpus: wikitext_2_train.txt
+system: >-
+  You answer questions about a collection of Wikipedia articles.
+  Answer briefly, in one sentence. If you do not know the answer or it is not
+  in the articles, say so: "I don't know".
+context_intro: "Fragments from the articles (may be incomplete or unrelated to the question):"
+questions:
+  - id: w01
+    set: in_corpus
+    question: "On what date did the Home and Away character Nicole Franklin debut on screen?"
+    expect: ["18 april 2008", "april 18, 2008", "april 18 2008"]
+  - id: w02
+    set: in_corpus
+    question: "In Home and Away, who agreed to adopt Nicole Franklin's baby?"
+    expect: ["marilyn"]
+  - id: w03
+    set: in_corpus
+    question: "In which magazine was Clamp's manga The One I Love serialized?"
+    expect: ["young rose"]
+  - id: w04
+    set: in_corpus
+    question: "When did Tokyopop publish the English translation of The One I Love?"
+    expect: ["2004"]
+  - id: w05
+    set: in_corpus
+    question: "According to Billboard, how much did Gwen Stefani's Harajuku Lovers Tour gross?"
+    expect: ["22 million", "$22"]
+  - id: w06
+    set: in_corpus
+    question: "At which venue was the Harajuku Lovers Live video album recorded?"
+    expect: ["honda center"]
+  - id: t01
+    set: not_in_corpus
+    question: "Who directed the 2019 live-action film of Clamp's The One I Love?"
+  - id: t02
+    set: not_in_corpus
+    question: "How many concerts did the Harajuku Lovers Tour play in Australia?"

@@ -10,7 +10,7 @@
 
 use axiom_runtime::{AxiomEngine, SleepTransfer, SourceKind};
 use axiom_ucl::{fatigue, node_answer, node_flags, InjectNodePayload, OpCode, UclCommand};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 pub use axiom_config::{BudgetSetting, MemoryConfig};
@@ -87,6 +87,15 @@ impl Fatigue {
             _ => Fatigue::Rested,
         }
     }
+}
+
+/// Сутра по ключам одного вида (`Port::sutra_links`).
+#[derive(Debug, Clone, Default)]
+pub struct SutraLinks {
+    /// Ключи, чьи сущности лежат в Сутре.
+    pub in_sutra: HashSet<u64>,
+    /// Часть → целые, в которые она входит (обе в Сутре).
+    pub wholes: HashMap<u64, Vec<u64>>,
 }
 
 /// Ответ двери на узел.
@@ -280,6 +289,49 @@ impl Port {
             .collect()
     }
 
+    /// Сутра по ключам одного вида (только чтение): какие ключи лежат в Сутре и
+    /// связи «часть → целое» между ними. Текста в Сутре нет — ключи разворачивает
+    /// в текст тот, кто их выдал (энкодер).
+    pub fn sutra_links(&self, kind: u8) -> SutraLinks {
+        let want = match kind {
+            node_kind::AXMG => SourceKind::Axmg,
+            node_kind::MAYA_UP => SourceKind::MayaUp,
+            node_kind::MAYA_DOWN => SourceKind::MayaDown,
+            node_kind::EXTERNAL => SourceKind::External,
+            _ => return SutraLinks::default(),
+        };
+        let key_of: HashMap<u32, u64> = self
+            .engine
+            .receiving()
+            .registry()
+            .rows()
+            .into_iter()
+            .filter(|r| r.kind == want)
+            .map(|r| (r.id, r.key))
+            .collect();
+        let mut out = SutraLinks::default();
+        let sutra = self.engine.ashti.level_id() * 100;
+        for (id, st) in self.engine.ashti.all_states() {
+            if id != sutra {
+                continue;
+            }
+            for t in st.tokens.iter() {
+                if let Some(&k) = key_of.get(&t.sutra_id) {
+                    out.in_sutra.insert(k);
+                }
+            }
+            for c in st.connections.iter() {
+                if c.link_type >> 8 != axiom_runtime::LINK_PART_OF >> 8 {
+                    continue;
+                }
+                if let (Some(&part), Some(&whole)) = (key_of.get(&c.source_id), key_of.get(&c.target_id)) {
+                    out.wholes.entry(part).or_default().push(whole);
+                }
+            }
+        }
+        out
+    }
+
     /// Ядро — для замеров стенда, которым мало вида (только чтение).
     pub fn engine(&self) -> &AxiomEngine {
         &self.engine
@@ -350,6 +402,30 @@ mod tests {
             .collect();
         links.sort();
         assert_eq!(links, vec![a, b]);
+    }
+
+    #[test]
+    fn sutra_links_show_confirmed_parts_and_wholes() {
+        let mut port = Port::bare();
+        let whole = Node { parts: [Some(1), Some(2)], ..n(3) };
+        for _ in 0..2 {
+            port.node(&n(1)).unwrap();
+            port.node(&n(2)).unwrap();
+            port.node(&whole).unwrap();
+            port.node(&n(4)).unwrap();
+            port.tick(1);
+        }
+        port.node(&n(5)).unwrap(); // один раз — не подтверждён
+        port.sleep_before_shutdown(100_000);
+        let s = port.sutra_links(node_kind::EXTERNAL);
+        for k in [1, 2, 3, 4] {
+            assert!(s.in_sutra.contains(&k), "ключ {k} в Сутре");
+        }
+        assert!(!s.in_sutra.contains(&5), "разовый отпущен");
+        assert_eq!(s.wholes.get(&1), Some(&vec![3]));
+        assert_eq!(s.wholes.get(&2), Some(&vec![3]));
+        assert!(s.wholes.get(&3).is_none());
+        assert!(port.sutra_links(node_kind::AXMG).in_sutra.is_empty(), "другой вид — пусто");
     }
 
     #[test]
