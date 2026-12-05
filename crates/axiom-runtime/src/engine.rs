@@ -20,7 +20,7 @@ use crate::over_domain::{
     WAVES_TICK_INTERVAL, WeaverId,
 };
 use crate::snapshot::{DomainSnapshot, EngineSnapshot};
-use crate::receiving::{Fatigue, NoRoom, Receiving};
+use crate::receiving::{Fatigue, MemoryBudget, NoRoom, Receiving};
 use crate::sutra_registry::{SharedSutraRegistry, SourceKind, SutraRegistry};
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Event, Token, FLAG_ACTIVE};
@@ -138,6 +138,9 @@ pub struct TickSchedule {
     /// Очистка Майи: каждые N тиков отпускаются взгляды без внимания (default: 500;
     /// порядок 100–1000; 0 = отключено). docs/specs/spec-one-token.md, шаг 6.
     pub maya_cleanup_interval: u32,
+    /// Проверка доступной памяти для приёмной: каждые N тиков, если бюджет задан
+    /// (default: 500; 0 = отключено). docs/specs/spec-receiving.md §7.
+    pub memory_check_interval: u32,
 }
 
 impl Default for TickSchedule {
@@ -160,6 +163,7 @@ impl Default for TickSchedule {
             enable_layer_priority: false,
             target_tick_ns: 1_000_000,
             maya_cleanup_interval: 500,
+            memory_check_interval: 500,
         }
     }
 }
@@ -238,6 +242,8 @@ pub struct AxiomEngine {
     /// Номер события на прошлой очистке Майи: взгляд, чьё последнее событие
     /// раньше этой отметки, за окно внимания не получил.
     maya_cleanup_mark: u64,
+    /// Бюджет памяти приёмной; `None` — давление памяти не считается.
+    memory_budget: Option<MemoryBudget>,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -364,6 +370,7 @@ impl AxiomEngine {
             maya_released_last: 0,
             maya_released_total: 0,
             maya_cleanup_mark: 0,
+            memory_budget: None,
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -462,6 +469,30 @@ impl AxiomEngine {
     /// Задать ёмкость приёмной.
     pub fn set_receiving_capacity(&mut self, capacity: usize) {
         self.receiving.set_capacity(capacity);
+    }
+
+    /// Задать бюджет памяти приёмной (`None` — давление памяти не считается).
+    pub fn set_memory_budget(&mut self, budget: Option<MemoryBudget>) {
+        self.memory_budget = budget;
+        if budget.is_none() {
+            self.receiving.set_memory_pressure(0);
+        }
+    }
+
+    /// Бюджет `auto` от доступной памяти системы сейчас. Возвращает бюджет;
+    /// `None` — доступную память прочитать нельзя (не Linux).
+    pub fn enable_memory_budget_auto(&mut self) -> Option<MemoryBudget> {
+        let budget = MemoryBudget::auto(crate::receiving::memory::read_mem_available()?);
+        self.set_memory_budget(Some(budget));
+        Some(budget)
+    }
+
+    /// Сообщить доступную память системы: приёмная пересчитывает давление.
+    /// Без бюджета — ничего не делает.
+    pub fn report_available_memory(&mut self, available: u64) {
+        if let Some(b) = self.memory_budget {
+            self.receiving.set_memory_pressure(b.pressure_pct(available));
+        }
     }
 
     /// Очистка Майи: (отпущено в последний раз, отпущено всего).
@@ -1555,6 +1586,16 @@ impl AxiomEngine {
         // Cold path: адаптация порогов
         if s.adaptation_interval > 0 && t.is_multiple_of(s.adaptation_interval as u64) {
             let _ = self.run_adaptation();
+        }
+
+        // Пределы железа: давление памяти для приёмной (spec-receiving §7).
+        if self.memory_budget.is_some()
+            && s.memory_check_interval > 0
+            && t.is_multiple_of(s.memory_check_interval as u64)
+        {
+            if let Some(available) = crate::receiving::memory::read_mem_available() {
+                self.report_available_memory(available);
+            }
         }
 
         // Cold path: memory pressure GC — срабатывает немедленно, минуя horizon_gc_interval (S2)

@@ -5,6 +5,10 @@
 // Единственный выдающий номера уровня и место, где живут сущности до сна.
 // Паспорт: PASSPORT.md рядом. Спека: docs/specs/spec-receiving.md.
 
+pub mod memory;
+
+pub use memory::MemoryBudget;
+
 use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 use axiom_core::Token;
 use std::collections::BTreeMap;
@@ -54,6 +58,9 @@ pub struct Receiving {
     parts: BTreeMap<u32, Vec<u32>>,
     /// Ёмкость: сколько сущностей держит до сна.
     capacity: usize,
+    /// Давление памяти, % бюджета (0 — нет или не считается). Режим — по худшему
+    /// из заполнения и давления.
+    memory_pressure_pct: u32,
 }
 
 impl Default for Receiving {
@@ -70,6 +77,7 @@ impl Receiving {
             novices: BTreeMap::new(),
             parts: BTreeMap::new(),
             capacity: DEFAULT_CAPACITY,
+            memory_pressure_pct: 0,
         }
     }
 
@@ -83,25 +91,38 @@ impl Receiving {
         self.capacity = capacity;
     }
 
-    /// Режим усталости по заполнению: 60 / 80 / 90 %.
+    /// Давление памяти, % бюджета (`MemoryBudget::pressure_pct`).
+    pub fn set_memory_pressure(&mut self, pct: u32) {
+        self.memory_pressure_pct = pct;
+    }
+
+    /// Давление памяти, % бюджета.
+    pub fn memory_pressure(&self) -> u32 {
+        self.memory_pressure_pct
+    }
+
+    /// Заполнение, % ёмкости (округление вниз; пустая ёмкость — 100).
+    fn fill_pct(&self) -> u32 {
+        if self.capacity == 0 {
+            return 100;
+        }
+        (self.novices.len().saturating_mul(100) / self.capacity).min(u32::MAX as usize) as u32
+    }
+
+    /// Режим усталости — по худшему из заполнения и давления памяти: 60 / 80 / 90 %.
     pub fn fatigue(&self) -> Fatigue {
-        let used = self.novices.len().saturating_mul(100);
-        let cap = self.capacity;
-        if used >= cap.saturating_mul(90) {
-            Fatigue::Reserve
-        } else if used >= cap.saturating_mul(80) {
-            Fatigue::Sleepy
-        } else if used >= cap.saturating_mul(60) {
-            Fatigue::Tired
-        } else {
-            Fatigue::Rested
+        match self.fill_pct().max(self.memory_pressure_pct) {
+            90.. => Fatigue::Reserve,
+            80.. => Fatigue::Sleepy,
+            60.. => Fatigue::Tired,
+            _ => Fatigue::Rested,
         }
     }
 
     /// Есть ли место для новой сущности. Последние 10 % — только под
-    /// «безопасность»; полная приёмная не берёт ничего.
+    /// «безопасность»; полная приёмная или исчерпанный бюджет памяти не берут ничего.
     pub fn room_for(&self, safety: bool) -> Result<(), NoRoom> {
-        if self.novices.len() >= self.capacity {
+        if self.novices.len() >= self.capacity || self.memory_pressure_pct >= 100 {
             return Err(NoRoom::Full);
         }
         if self.fatigue() == Fatigue::Reserve && !safety {
@@ -301,5 +322,21 @@ mod tests {
         assert_eq!(r.room_for(true), Ok(()), "запас — для безопасности");
         r.admit(Token::new(10, 109, [0, 0, 0], 10));
         assert_eq!(r.room_for(true), Err(NoRoom::Full), "полная не берёт ничего");
+    }
+
+    #[test]
+    fn memory_pressure_counts_toward_fatigue_by_the_worst() {
+        let mut r = Receiving::new();
+        r.set_capacity(10);
+        r.admit(Token::new(1, 109, [0, 0, 0], 1)); // заполнение 10 %
+        r.set_memory_pressure(85);
+        assert_eq!(r.fatigue(), Fatigue::Sleepy, "давление хуже заполнения");
+        r.set_memory_pressure(92);
+        assert_eq!(r.room_for(false), Err(NoRoom::Tired));
+        assert_eq!(r.room_for(true), Ok(()));
+        r.set_memory_pressure(100);
+        assert_eq!(r.room_for(true), Err(NoRoom::Full), "бюджет исчерпан — не берёт ничего");
+        r.set_memory_pressure(0);
+        assert_eq!(r.fatigue(), Fatigue::Rested, "память освободилась");
     }
 }

@@ -9,7 +9,7 @@
 // `InjectToken` остаётся для внутренних нужд.
 
 use axiom_config::AnchorSet;
-use axiom_runtime::{AxiomEngine, Fatigue, Place};
+use axiom_runtime::{AxiomEngine, Fatigue, MemoryBudget, Place};
 use axiom_ucl::{node_answer, node_kind, InjectNodePayload, OpCode, UclCommand};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -347,4 +347,29 @@ fn background_takes_nothing_new_in_reserve() {
         engine.process_command(&tick);
     }
     assert_eq!(engine.receiving().len(), before, "в запасе приёмная не растёт");
+}
+
+/// Пределы железа (spec-receiving §7): давление памяти считается в усталость по
+/// худшему из двух; исчерпанный бюджет — отказ всем новым, знакомое проходит.
+#[test]
+fn memory_pressure_tires_the_door() {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    let mut engine = AxiomEngine::new();
+    engine.set_memory_budget(Some(MemoryBudget::fixed(10 * GIB, 4 * GIB)));
+    assert_eq!(engine.process_command(&node(1)).error_code, 0);
+
+    engine.report_available_memory(6 * GIB + GIB / 4); // съедено ~94 % бюджета
+    assert_eq!(engine.receiving_fatigue(), Fatigue::Reserve);
+    let r = engine.process_command(&node(2));
+    assert_eq!(r.error_code, 1005, "обычное новое — «устал»");
+    assert_eq!(node_answer::fatigue(&r.reserved), axiom_ucl::fatigue::RESERVE);
+    assert_eq!(engine.process_command(&safety_node(2)).error_code, 0, "безопасность — в запас");
+
+    engine.report_available_memory(5 * GIB); // бюджет исчерпан
+    assert_eq!(engine.process_command(&safety_node(3)).error_code, 1006);
+    assert_eq!(engine.process_command(&node(1)).error_code, 0, "знакомое проходит");
+
+    engine.report_available_memory(10 * GIB); // память освободилась
+    assert_eq!(engine.receiving_fatigue(), Fatigue::Rested);
+    assert_eq!(engine.process_command(&node(3)).error_code, 0);
 }

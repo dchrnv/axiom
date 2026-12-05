@@ -40,6 +40,10 @@
 | Состав принадлежит новичку: без повторов, без самого узла, уходит вместе с сущностью | `receiving::tests::parts_belong_to_a_novice_without_repeats` |
 | Режим усталости — по заполнению: 60 / 80 / 90 % | `receiving::tests::fatigue_follows_the_fill` |
 | Последние 10 % — только под «безопасность»; полная не берёт ничего | `receiving::tests::last_tenth_is_kept_for_safety` |
+| Давление памяти — в усталость по худшему из двух; бюджет исчерпан — не берёт ничего | `receiving::tests::memory_pressure_counts_toward_fatigue_by_the_worst` |
+| Бюджет `auto`: четверть в запас, не меньше 2 ГиБ, не больше половины | `receiving::memory::tests::auto_keeps_a_quarter_but_at_least_two_gib_and_at_most_half` |
+| Давление — съеденная с начала доля бюджета | `receiving::memory::tests::pressure_is_the_eaten_share_of_the_budget` |
+| Доступная память читается из `/proc/meminfo` | `receiving::memory::tests::mem_available_is_read_from_meminfo` |
 
 Обещания, которые держат тесты вне папки модуля (страж их не проверяет):
 - перенос сном в Сутру сохраняет номер и отпускает сущность — `axiom-runtime/tests/receiving_traps.rs`, `sleep_transfer_keeps_number_and_releases_the_entity`;
@@ -52,9 +56,10 @@
 - состав узла записан у сущности и виден в Майе связями «часть → узел», узел — между частями — `receiving_traps.rs`, `node_parts_are_recorded_and_linked`; на диске — `receiving_persist_tests.rs`, `v3_keeps_node_parts`.
 - очистка Майи отпускает взгляды без внимания и не трогает сущности приёмной и запертые якоря — `receiving_traps.rs`, `maya_cleanup_releases_unattended_views_not_entities`; правило отпускания — `axiom-domain/tests/ashti_core_tests.rs`, `release_unattended_keeps_locked_and_recent_drops_stale_with_links`.
 - усталость у двери: режим в ответе и в отказе, отказ до выдачи номера, знакомое проходит, безопасность — в запас — `receiving_traps.rs`, `tired_receiving_keeps_the_last_tenth_for_safety`; в запасе ткач нового не берёт — `receiving_traps.rs`, `background_takes_nothing_new_in_reserve`.
+- давление памяти у двери: запас, исчерпанный бюджет, освобождение — `receiving_traps.rs`, `memory_pressure_tires_the_door`.
 
 ## Открыто
 - Кадр, вытесненный из опыта, остаётся в приёмной до сна. Замер: 20 000 тиков простоя после прогона — приёмная 40 → 80 кадров, переносов в Сутру 0, записей без взгляда в опыте 0. Сон сейчас кадры не переносит (`DEFERRED.md`, «Сон глотает ответы ядра»).
 - Приёмная одна на уровень или на систему (Майя соседнего уровня тоже вход).
-- Ёмкость от бюджета памяти, давление памяти, очередь, сохранение раз в N событий — `spec-receiving.md` §6–7. Кадр, предложенный сном, приёмную не проверяет.
+- Бюджет `auto` никто не включает (нет бинарника); очередь, проверка диска, сохранение раз в N событий — `spec-receiving.md` §6–7. Кадр, предложенный сном, приёмную не проверяет.
 - Что сон считает «подтверждённым».
