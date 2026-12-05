@@ -41,6 +41,9 @@ startup.log
 
 # Data
 data/
+
+# Корпуса — не в репозитории (стенд берёт файлы по пути)
+corpora/
 *.db
 *.sqlite3
 

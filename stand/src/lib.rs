@@ -504,7 +504,18 @@ mod tests {
         let root = repo_root();
         let cfg = load_config(&root.join("stand/stand.yaml")).unwrap();
         let pack = load_pack(&root.join(&cfg.questions)).unwrap();
-        let corpus = std::fs::read_to_string(root.join(&pack.corpus)).unwrap().to_lowercase();
+        for entry in std::fs::read_dir(root.join("stand/questions")).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "yaml") {
+                load_pack(&path).unwrap_or_else(|e| panic!("{e}"));
+            }
+        }
+        // Корпуса в git не хранятся (`.gitignore`); нет файла — проверка ответов по корпусу пропускается.
+        let Ok(corpus) = std::fs::read_to_string(root.join(&pack.corpus)) else {
+            eprintln!("корпус {} не найден — проверка expect по корпусу пропущена", pack.corpus);
+            return;
+        };
+        let corpus = corpus.to_lowercase();
         for q in pack.questions.iter().filter(|q| q.set == QuestionSet::InCorpus) {
             assert!(
                 q.expect.iter().any(|e| corpus.contains(&e.to_lowercase())),
