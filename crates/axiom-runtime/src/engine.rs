@@ -1237,7 +1237,6 @@ impl AxiomEngine {
 
     /// Связь «часть → узел» в домене (Майя — экран; Сутра — после сна). Одна на пару.
     fn link_part_in(&mut self, maya_id: u16, part_id: u32, node_id: u32, index: u16, event_id: u64) {
-        let link_type = LINK_PART_OF | (index & 0x00FF);
         let exists = self
             .ashti
             .index_of(maya_id)
@@ -1250,6 +1249,12 @@ impl AxiomEngine {
         if exists {
             return;
         }
+        self.add_part_link(maya_id, part_id, node_id, index, event_id);
+    }
+
+    /// Связь «часть → узел» без проверки на повтор.
+    fn add_part_link(&mut self, maya_id: u16, part_id: u32, node_id: u32, index: u16, event_id: u64) {
+        let link_type = LINK_PART_OF | (index & 0x00FF);
         let mut conn = Connection::new(part_id, node_id, maya_id, event_id);
         conn.link_type = link_type;
         conn.strength = 1.0;
@@ -2316,9 +2321,12 @@ impl AxiomEngine {
         }
         self.receiving.release(id);
         out.moved += 1;
+        // Сущность только что легла в Сутру: связей к ней там ещё нет (из Сутры
+        // не уходят; уже бывшая в Сутре вернулась выше), проверка на повтор не нужна —
+        // а она перебирала бы все связи Сутры на каждую часть.
         for (i, &part) in parts.iter().enumerate() {
             if self.place_is_sutra(part) {
-                self.link_part_in(sutra, part, id, i as u16, event_id);
+                self.add_part_link(sutra, part, id, i as u16, event_id);
             }
         }
         if is_frame {

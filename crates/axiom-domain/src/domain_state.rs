@@ -5,6 +5,7 @@
 
 use axiom_config::DomainConfig;
 use axiom_core::{Connection, Token, STATE_LOCKED, STATE_SLEEPING};
+use std::collections::HashMap;
 
 /// Ошибка превышения ёмкости домена.
 #[derive(Debug, PartialEq)]
@@ -18,6 +19,12 @@ pub struct DomainState {
     pub neighbor_buffer: Vec<u32>,
     token_capacity: usize,
     connection_capacity: usize,
+    /// Номер → индекс первого токена с этим номером. Ведётся `add_token`; удаление
+    /// сбрасывает индекс (`drop_index`), `reindex` собирает заново. Верен, пока
+    /// `indexed == tokens.len()`; иначе (удаление, токены добавлены в обход
+    /// `add_token`) поиск идёт перебором.
+    index: HashMap<u32, usize>,
+    indexed: usize,
 }
 
 impl DomainState {
@@ -30,6 +37,8 @@ impl DomainState {
             neighbor_buffer: Vec::with_capacity(64),
             token_capacity: token_cap,
             connection_capacity: conn_cap,
+            index: HashMap::new(),
+            indexed: 0,
         }
     }
 
@@ -44,8 +53,38 @@ impl DomainState {
             return Err(CapacityExceeded);
         }
         let idx = self.tokens.len();
+        let synced = self.indexed == idx;
         self.tokens.push(token);
+        if synced {
+            self.index.entry(token.sutra_id).or_insert(idx);
+            self.indexed = idx + 1;
+        }
         Ok(idx)
+    }
+
+    /// Индекс первого токена с номером. По индексу, если он верен; иначе перебором.
+    pub fn find_index(&self, sutra_id: u32) -> Option<usize> {
+        if self.indexed == self.tokens.len() {
+            return self.index.get(&sutra_id).copied().filter(|&i| self.tokens[i].sutra_id == sutra_id);
+        }
+        self.tokens.iter().position(|t| t.sutra_id == sutra_id)
+    }
+
+    /// Индекс больше не верен (токены удалены): поиск перебором до `reindex`.
+    /// Пересборка — O(n); в домене, который вытесняет на каждом входе (Майя),
+    /// она стоила бы дороже перебора.
+    pub fn drop_index(&mut self) {
+        self.index.clear();
+        self.indexed = usize::MAX;
+    }
+
+    /// Пересобрать индекс номеров.
+    pub fn reindex(&mut self) {
+        self.index.clear();
+        for (i, t) in self.tokens.iter().enumerate() {
+            self.index.entry(t.sutra_id).or_insert(i);
+        }
+        self.indexed = self.tokens.len();
     }
 
     /// Добавить связь. Возвращает её индекс или `CapacityExceeded`.
@@ -66,14 +105,14 @@ impl DomainState {
     /// Токен остаётся физически — просто становится инертным.
     /// STATE_LOCKED токены (якоря) не затрагиваются.
     pub fn mark_sleeping(&mut self, sutra_id: u32) -> bool {
-        for token in &mut self.tokens {
-            if token.sutra_id == sutra_id && token.state != STATE_LOCKED {
-                token.state = STATE_SLEEPING;
-                token.valence = 0;
-                return true;
+        match self.find_index(sutra_id) {
+            Some(i) if self.tokens[i].state != STATE_LOCKED => {
+                self.tokens[i].state = STATE_SLEEPING;
+                self.tokens[i].valence = 0;
+                true
             }
+            _ => false,
         }
-        false
     }
 
     /// Вытеснить до `n` спящих (STATE_SLEEPING) токенов для освобождения слотов.
@@ -88,6 +127,9 @@ impl DomainState {
                 true
             }
         });
+        if removed > 0 {
+            self.drop_index();
+        }
         removed
     }
 
@@ -96,5 +138,39 @@ impl DomainState {
         self.connections
             .iter()
             .any(|c| c.source_id == sutra_id || c.target_id == sutra_id)
+    }
+}
+
+#[cfg(test)]
+mod index_tests {
+    use super::*;
+
+    fn tok(id: u32) -> Token {
+        Token::new(id, 100, [0, 0, 0], 0)
+    }
+
+    #[test]
+    fn find_index_agrees_with_search_after_add_evict_and_direct_push() {
+        let mut cfg = DomainConfig::factory_sutra(100);
+        cfg.token_capacity = 4;
+        let mut st = DomainState::new(&cfg);
+        let scan = |st: &DomainState, id: u32| st.tokens.iter().position(|t| t.sutra_id == id);
+        for id in [10, 11, 12, 13] {
+            st.add_token(tok(id)).unwrap();
+        }
+        for id in [10, 11, 12, 13, 99] {
+            assert_eq!(st.find_index(id), scan(&st, id));
+        }
+        // Полный домен: вытеснение спящего сдвигает индексы.
+        st.mark_sleeping(11);
+        st.add_token(tok(14)).unwrap();
+        for id in [10, 11, 12, 13, 14] {
+            assert_eq!(st.find_index(id), scan(&st, id), "после вытеснения, номер {id}");
+        }
+        st.reindex();
+        st.tokens.push(tok(15)); // в обход add_token
+        for id in [10, 12, 15, 99] {
+            assert_eq!(st.find_index(id), scan(&st, id), "после прямой записи, номер {id}");
+        }
     }
 }

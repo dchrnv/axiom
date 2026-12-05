@@ -363,8 +363,10 @@ impl DomainConfig {
 
         // Ремонт Сутры: 130 якорей при старте + запас под кристаллы сна
         // (docs/specs/spec-sutra-capacity.md). Было 100 — якоря не помещались.
-        config.token_capacity = 10_000;
-        config.connection_capacity = 1000;
+        // Временно 1 000 000 / 2 000 000 — для замеров на axmg (spec-port.md, ход);
+        // дальше ёмкость считается от бюджета памяти.
+        config.token_capacity = 1_000_000;
+        config.connection_capacity = 2_000_000;
         config
     }
 

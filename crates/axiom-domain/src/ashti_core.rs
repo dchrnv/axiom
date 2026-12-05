@@ -366,11 +366,8 @@ impl AshtiCore {
     /// Найти токен по sutra_id в указанном домене. Возвращает копию токена если найден.
     pub fn find_token_by_sutra_id(&self, domain_id: u16, sutra_id: u32) -> Option<Token> {
         let idx = self.index_of(domain_id)?;
-        self.states[idx]
-            .tokens
-            .iter()
-            .find(|t| t.sutra_id == sutra_id)
-            .copied()
+        let st = &self.states[idx];
+        st.find_index(sutra_id).map(|i| st.tokens[i])
     }
 
     /// Обновить mass и temperature токена по sutra_id в указанном домене.
@@ -653,6 +650,7 @@ impl AshtiCore {
         }
         let before = self.states[i].tokens.len();
         self.states[i].tokens.retain(|t| !goes(t));
+        self.states[i].drop_index();
         let removed = before - self.states[i].tokens.len();
         self.states[i]
             .connections
@@ -675,6 +673,9 @@ impl AshtiCore {
             self.states[i].tokens.retain(|t| t.sutra_id != sutra_id);
             let gone = before - self.states[i].tokens.len();
             if gone > 0 {
+                self.states[i].drop_index();
+            }
+            if gone > 0 {
                 self.states[i]
                     .connections
                     .retain(|c| c.source_id != sutra_id && c.target_id != sutra_id);
@@ -692,11 +693,8 @@ impl AshtiCore {
     pub fn touch_token(&mut self, domain_id: u16, sutra_id: u32, event_id: u64) -> Option<usize> {
         use axiom_core::{STATE_ACTIVE, STATE_LOCKED, STATE_SLEEPING};
         let i = self.index_of(domain_id)?;
-        let (idx, t) = self.states[i]
-            .tokens
-            .iter_mut()
-            .enumerate()
-            .find(|(_, t)| t.sutra_id == sutra_id)?;
+        let idx = self.states[i].find_index(sutra_id)?;
+        let t = &mut self.states[i].tokens[idx];
         if t.state == STATE_LOCKED {
             return None;
         }
