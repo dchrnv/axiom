@@ -574,14 +574,26 @@ impl AshtiCore {
     /// Выполняет три задачи для каждого домена:
     /// 1. **Spatial grid rebuild** — перестраивает пространственный индекс если
     ///    `events_since_rebuild >= rebuild_frequency` (DomainConfig).
-    /// 2. **Prune orphaned connections** — удаляет связи, чьи `source_id`/`target_id`
-    ///    ссылаются на несуществующие токены (семантический инвариант).
+    /// 2. **Prune orphaned connections** — удаляет связи, у конца которых нет
+    ///    сущности на уровне: ни токена в одном из доменов уровня, ни номера из
+    ///    `extra_live` (приёмная). Связь между доменами — не сирота: связи ролей
+    ///    кадра лежат в опыте, а участники — в Сутре, приёмной и взглядах Майи.
     /// 3. **Fix domain_id** — исправляет `token.domain_id` если токен оказался
     ///    в домене с другим ID (инвариант принадлежности).
     ///
     /// Возвращает число удалённых осиротевших связей по всем доменам.
     pub fn reconcile_all(&mut self) -> usize {
+        self.reconcile_all_with(&std::collections::HashSet::new())
+    }
+
+    /// `reconcile_all`, где живыми считаются ещё и номера `extra_live`
+    /// (сущности вне доменов — приёмная).
+    pub fn reconcile_all_with(&mut self, extra_live: &std::collections::HashSet<u32>) -> usize {
         let mut pruned_total = 0;
+        let mut live: std::collections::HashSet<u32> = extra_live.clone();
+        for state in &self.states {
+            live.extend(state.tokens.iter().map(|t| t.sutra_id));
+        }
 
         for i in 0..11 {
             let domain_id = self.domains[i].config.domain_id;
@@ -599,9 +611,7 @@ impl AshtiCore {
                 }
             }
 
-            // 2. Удалить осиротевшие связи
-            let live: std::collections::HashSet<u32> =
-                self.states[i].tokens.iter().map(|t| t.sutra_id).collect();
+            // 2. Удалить осиротевшие связи (конец без сущности на уровне)
             let before = self.states[i].connections.len();
             self.states[i]
                 .connections

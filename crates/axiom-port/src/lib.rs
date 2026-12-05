@@ -8,7 +8,7 @@
 // прямым вызовом, без шлюза. Внутренности ядра (реестр, домены, поля токена)
 // наружу не выходят — только узлы, тики и вид.
 
-use axiom_runtime::{AxiomEngine, DreamPhaseState, SleepTransfer};
+use axiom_runtime::{AxiomEngine, DreamPhaseState, SleepTransfer, SourceKind};
 use axiom_ucl::{fatigue, node_answer, node_flags, InjectNodePayload, OpCode, UclCommand};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -134,6 +134,14 @@ pub struct View {
     pub ticks: u64,
 }
 
+/// Кадр, как его видно снаружи: номер и участники (номера узлов).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrameView {
+    pub id: u32,
+    /// Номера участников по связям ролей кадра в опыте и Сутре, по возрастанию, без повторов.
+    pub participants: Vec<u32>,
+}
+
 /// Порт: держит ядро и говорит с ним только узлами, тиками и видом.
 pub struct Port {
     engine: AxiomEngine,
@@ -227,6 +235,35 @@ impl Port {
             last_transfer: self.engine.last_sleep_transfer(),
             ticks: self.engine.tick_count,
         }
+    }
+
+    /// Кадры уровня и их участники (связи от якоря кадра в опыте и в Сутре).
+    pub fn frames(&self) -> Vec<FrameView> {
+        let mut frames: BTreeMap<u32, std::collections::BTreeSet<u32>> = self
+            .engine
+            .receiving()
+            .registry()
+            .rows()
+            .into_iter()
+            .filter(|r| r.kind == SourceKind::Frame)
+            .map(|r| (r.id, Default::default()))
+            .collect();
+        for d in self.engine.snapshot().domains {
+            if d.domain_id != 100 && d.domain_id != 109 {
+                continue;
+            }
+            for c in &d.connections {
+                if let Some(set) = frames.get_mut(&c.source_id) {
+                    if c.target_id != c.source_id {
+                        set.insert(c.target_id);
+                    }
+                }
+            }
+        }
+        frames
+            .into_iter()
+            .map(|(id, set)| FrameView { id, participants: set.into_iter().collect() })
+            .collect()
     }
 
     /// Ядро — для замеров стенда, которым мало вида (только чтение).
@@ -327,6 +364,24 @@ mod tests {
             port.view()
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn frames_show_their_participants() {
+        let mut port = Port::bare().with_slow_path(true);
+        let mut ids = std::collections::BTreeSet::new();
+        for k in [1u64, 2, 3, 1, 2, 3, 4, 1, 2].iter().cycle().take(300) {
+            ids.insert(port.node(&n(*k)).unwrap().id);
+            port.tick(1);
+        }
+        port.tick(60);
+        let frames = port.frames();
+        assert!(!frames.is_empty(), "медленный путь с простоем рождает кадры");
+        for f in &frames {
+            assert!(!f.participants.is_empty(), "у кадра есть участники");
+            assert!(f.participants.windows(2).all(|w| w[0] < w[1]));
+        }
+        assert!(frames.iter().flat_map(|f| &f.participants).any(|p| ids.contains(p)), "участники — узлы входа");
     }
 
     #[test]

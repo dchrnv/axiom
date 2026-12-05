@@ -478,3 +478,35 @@ fn snapshot_keeps_sleep_marks() {
     assert!(restored.receiving().is_confirmed(id));
     assert!(!restored.receiving().is_confirmed(once));
 }
+
+/// Связи ролей кадра (опыт → участники) переживают сверку раз в 200 тиков:
+/// участники живут в приёмной и взглядах Майи, не в опыте.
+#[test]
+fn frame_role_links_survive_reconcile() {
+    use axiom_runtime::SourceKind;
+    let mut engine = AxiomEngine::new();
+    for k in [1u64, 2, 3, 1, 2, 3, 4, 1, 2].iter().cycle().take(300) {
+        engine.process_and_observe(&node(*k));
+        engine.process_command(&UclCommand::new(OpCode::TickForward, 0, 100, 0));
+    }
+    for _ in 0..450 {
+        engine.process_command(&UclCommand::new(OpCode::TickForward, 0, 100, 0));
+    }
+    assert!(engine.tick_count > 600, "прошло несколько сверок");
+    let frames: Vec<u32> = engine
+        .receiving()
+        .registry()
+        .rows()
+        .into_iter()
+        .filter(|r| r.kind == SourceKind::Frame)
+        .map(|r| r.id)
+        .collect();
+    assert!(!frames.is_empty(), "кадры родились");
+    let snap = engine.snapshot();
+    let exp = snap.domains.iter().find(|d| d.domain_id == 109).unwrap();
+    let sutra = snap.domains.iter().find(|d| d.domain_id == 100).unwrap();
+    for f in &frames {
+        let linked = exp.connections.iter().chain(&sutra.connections).any(|c| c.source_id == *f);
+        assert!(linked, "кадр {f} без участников");
+    }
+}

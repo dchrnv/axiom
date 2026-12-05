@@ -339,16 +339,14 @@ pub fn restore_frame_from_anchor(
         if conn.source_id != anchor_id || (conn.flags & FLAG_ACTIVE) == 0 {
             continue;
         }
+        // Участник — связь роли (0x08xx). Прочие связи якоря (состав из кадров 0x0901)
+        // участниками не считаются и восстановлению не мешают.
         if (conn.link_type >> 8) != 0x08 {
-            return Err(RestoreError::InvalidLinkType(conn.link_type));
+            continue;
         }
-        if !source_state
-            .tokens
-            .iter()
-            .any(|t| t.sutra_id == conn.target_id)
-        {
-            return Err(RestoreError::DanglingParticipant(conn.target_id));
-        }
+        // Участник не обязан быть токеном этого домена: сущность живёт в Сутре или
+        // приёмной, в домене — взгляд (docs/specs/spec-one-token.md). Связь к номеру
+        // без сущности на уровне убирает сверка (`AshtiCore::reconcile_all_with`).
         let origin_domain = u16::from_be_bytes([conn.reserved_gate[0], conn.reserved_gate[1]]);
         let layer = ((conn.link_type & 0x00F0) >> 4) as u8;
         participants.push(Participant {
@@ -2042,17 +2040,22 @@ mod tests {
     }
 
     #[test]
-    fn restore_detects_dangling_participant() {
+    fn restore_reads_participants_living_in_other_domains_and_skips_composition() {
         let mut state = empty_state();
         let mut anchor = Token::new(1000, 109, [0; 3], 0);
         anchor.type_flags = TOKEN_FLAG_FRAME_ANCHOR;
         state.tokens.push(anchor);
-        // Связь к target 9999, которого нет в tokens
+        // Участник 9999 — не токен опыта (живёт в приёмной, взгляд в Майе).
         let mut conn = Connection::new(1000, 9999, 109, 1);
-        conn.link_type = 0x0810; // syntactic, layer 1
+        conn.link_type = 0x0810; // роль, слой 1
         state.connections.push(conn);
-        let err = restore_frame_from_anchor(1000, &state).unwrap_err();
-        assert!(matches!(err, RestoreError::DanglingParticipant(9999)));
+        // Состав из кадра — не участник.
+        let mut comp = Connection::new(1000, 777, 109, 2);
+        comp.link_type = 0x0901;
+        state.connections.push(comp);
+        let r = restore_frame_from_anchor(1000, &state).unwrap();
+        assert_eq!(r.participants.len(), 1);
+        assert_eq!(r.participants[0].sutra_id, 9999);
     }
 
     #[test]

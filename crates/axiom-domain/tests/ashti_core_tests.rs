@@ -298,3 +298,28 @@ fn remove_views_keeps_sutra_and_drops_view_links() {
     assert!(core.find_token_by_sutra_id(110, 8).is_some(), "чужой взгляд остаётся");
     assert_eq!(core.state(core.index_of(110).unwrap()).unwrap().connections.len(), 0);
 }
+
+/// Сирота — связь, у конца которой нет сущности на уровне. Связь между доменами
+/// (роли кадра в опыте → участник во взгляде Майи) переживает сверку.
+#[test]
+fn reconcile_keeps_cross_domain_links_drops_true_orphans() {
+    use axiom_core::{Connection, Token};
+    use std::collections::HashSet;
+    let mut core = AshtiCore::new(1);
+    core.inject_token(109, Token::new(50, 109, [0, 0, 0], 1)).unwrap(); // якорь кадра в опыте
+    core.inject_token(110, Token::new(7, 110, [0, 0, 0], 1)).unwrap(); // участник — взгляд в Майе
+    core.inject_connection(109, Connection::new(50, 7, 109, 2)).unwrap(); // роль: участник в другом домене
+    core.inject_connection(109, Connection::new(50, 8, 109, 3)).unwrap(); // участник 8 — только в приёмной
+    core.inject_connection(109, Connection::new(50, 9, 109, 4)).unwrap(); // 9 — нигде: сирота
+    let exp = core.index_of(109).unwrap();
+    let targets = |core: &AshtiCore| -> Vec<u32> {
+        let mut t: Vec<u32> = core.state(exp).unwrap().connections.iter().map(|c| c.target_id).collect();
+        t.sort();
+        t
+    };
+
+    assert_eq!(core.reconcile_all_with(&HashSet::from([8])), 1, "ушла одна сирота");
+    assert_eq!(targets(&core), vec![7, 8]);
+    assert_eq!(core.reconcile_all(), 1, "без приёмной 8 — сирота");
+    assert_eq!(targets(&core), vec![7]);
+}

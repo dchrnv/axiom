@@ -1700,7 +1700,9 @@ impl AxiomEngine {
 
         // Cold path: reconcile
         if s.reconcile_interval > 0 && t.is_multiple_of(s.reconcile_interval as u64) {
-            let _ = self.ashti.reconcile_all();
+            let in_receiving: std::collections::HashSet<u32> =
+                self.receiving.ids_after(0, usize::MAX).into_iter().collect();
+            let _ = self.ashti.reconcile_all_with(&in_receiving);
         }
 
         // Cold path: subsystem gravity (PRIM-TD-03)
