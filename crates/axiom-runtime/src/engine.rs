@@ -174,6 +174,12 @@ pub enum Place {
     Nowhere,
 }
 
+/// Узел, принятый дверью приёмной: токен для маршрутизации и ответ (номер, признак).
+struct AdmittedNode {
+    token: Token,
+    answer: (u32, u8),
+}
+
 /// Отказ при загрузке якоря: домен полон (ремонт Сутры).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AnchorRefusal {
@@ -726,6 +732,7 @@ impl AxiomEngine {
             OpCode::SpawnDomain => self.handle_spawn_domain(cmd),
             OpCode::CollapseDomain => self.handle_collapse_domain(cmd),
             OpCode::InjectToken => self.handle_inject_token(cmd),
+            OpCode::InjectNode => self.handle_inject_node(cmd),
             OpCode::TickForward => self.handle_tick_forward(cmd),
             OpCode::ProcessTokenDualPath => self.handle_dual_path(cmd),
             OpCode::FinalizeComparison => self.handle_finalize(cmd),
@@ -788,14 +795,30 @@ impl AxiomEngine {
         use crate::result::{ProcessingPath, ProcessingResult};
         use axiom_ucl::OpCode;
 
-        let is_inject = matches!(opcode_from_u16(cmd.opcode), Some(OpCode::InjectToken));
+        let opcode = opcode_from_u16(cmd.opcode);
+        let is_inject = matches!(opcode, Some(OpCode::InjectToken));
+        let is_node = matches!(opcode, Some(OpCode::InjectNode));
 
-        if is_inject && self.arbiter_ready() {
+        if (is_inject || is_node) && self.arbiter_ready() {
             self.had_intake_this_tick = true;
-            let p = parse_inject_token_payload(&cmd.payload);
-            let event_id = self.next_event_id();
-            let sutra_id = self.sutra_id(SourceKind::External, event_id);
-            let token = build_token_from_inject(&p, p.target_domain_id, event_id, sutra_id);
+            // Вход: старый InjectToken (номер по событию) или узел через приёмную.
+            let (token, event_id, maya_mass, maya_temperature, target_domain_id, answer) = if is_node {
+                match self.admit_node(cmd) {
+                    Ok(admitted) => {
+                        let t = admitted.token;
+                        (t, t.last_event_id, t.mass.max(50), t.temperature, t.domain_id, Some(admitted.answer))
+                    }
+                    Err(refusal) => return ProcessingResult::from_ucl(refusal),
+                }
+            } else {
+                let p = parse_inject_token_payload(&cmd.payload);
+                let event_id = self.next_event_id();
+                let sutra_id = self.sutra_id(SourceKind::External, event_id);
+                let token = build_token_from_inject(&p, p.target_domain_id, event_id, sutra_id);
+                let maya_mass = (p.mass.round() as u8).max(50);
+                let maya_temperature = p.temperature.round().clamp(0.0, 255.0) as u8;
+                (token, event_id, maya_mass, maya_temperature, p.target_domain_id, None)
+            };
 
             // Захватываем состояние до маршрутизации
             let tension_before = self.ashti.experience().tension_count();
@@ -819,38 +842,20 @@ impl AxiomEngine {
             // Тот же текст → тот же lineage_hash → тот же Frame-анкер → ReinforceFrame вместо дубля.
             let token_stable_id = token.sutra_id;
 
-            let ucl_result =
+            let mut ucl_result =
                 make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1);
+            if let Some((id, flag)) = answer {
+                write_node_answer(&mut ucl_result, id, flag);
+            }
             let routing = orchestrator::route_token(self, token);
 
             // Разместить входной токен в MAYA для compute_energies (E1 fix) и FrameWeaver (E2 fix).
             // Используем token_stable_id: одно слово = один sutra_id в MAYA.
             // Тот же паттерн слов → одинаковые participant sutra_id → одинаковый lineage_hash Frame.
             // CR-TD-01: токен добавляется во frontier через push_to_frontier → check_decay работает.
-            {
-                let maya_id = self.ashti.level_id() * 100 + 10;
-                let mass = (p.mass.round() as u8).max(50);
-                let mut maya_tok = Token::new(token_stable_id, maya_id, input_position, event_id);
-                maya_tok.mass = mass;
-                maya_tok.temperature = p.temperature.round().clamp(0.0, 255.0) as u8;
-                maya_tok.valence = 1;
-                maya_tok.state = axiom_core::STATE_ACTIVE;
-                match self.ashti.inject_token(maya_id, maya_tok) {
-                    Ok(token_idx) => {
-                        // CR-TD-01 fix: добавить во frontier → check_decay → STATE_SLEEPING
-                        self.ashti.push_to_frontier(maya_id, token_idx);
-                    }
-                    Err(_) => {
-                        // MAYA заполнена — вытесняем самый старый E1-fix токен и повторяем
-                        self.ashti.sleep_oldest_active_token(maya_id);
-                        if let Ok(idx) = self.ashti.inject_token(maya_id, maya_tok) {
-                            self.ashti.push_to_frontier(maya_id, idx);
-                        }
-                    }
-                }
-            }
+            self.place_maya_view(token_stable_id, input_position, maya_mass, maya_temperature, event_id);
             // Только текстовые инъекции (SUTRA=100) записываются в subsystem-сигнал.
-            if p.target_domain_id == 100 {
+            if target_domain_id == 100 {
                 self.context_recognizer.record_injection_signal(input_position, event_id);
             }
 
@@ -977,6 +982,144 @@ impl AxiomEngine {
                 error_codes::CAPACITY_EXCEEDED,
                 0,
             ),
+        }
+    }
+
+    /// `InjectNode` через `process_command`: только дверь приёмной (номер, сущность,
+    /// взгляды), без медленного пути — медленный путь идёт через `process_and_observe`.
+    fn handle_inject_node(&mut self, cmd: &UclCommand) -> UclResult {
+        let admitted = match self.admit_node(cmd) {
+            Ok(a) => a,
+            Err(refusal) => return refusal,
+        };
+        let t = admitted.token;
+        self.place_maya_view(t.sutra_id, t.position, t.mass.max(50), t.temperature, t.last_event_id);
+        let mut result = make_result(cmd.command_id, CommandStatus::Success, error_codes::OK, 1);
+        write_node_answer(&mut result, admitted.answer.0, admitted.answer.1);
+        result
+    }
+
+    /// Дверь приёмной (docs/specs/spec-receiving.md, §3): узел → номер.
+    /// Знакомый (вид, ключ) — тот же номер и «уже был»; новый — номер и сущность
+    /// в приёмной. Взгляд в домене входа ставится, если домен — точка ASHTI или опыт;
+    /// в Сутру дверь не пишет никогда, взгляд в Майе ставит вызывающий.
+    fn admit_node(&mut self, cmd: &UclCommand) -> Result<AdmittedNode, UclResult> {
+        use axiom_ucl::{node_answer, node_flags, node_kind};
+        let p = read_inject_node_payload(&cmd.payload);
+        let refuse = |code: u16| make_result(cmd.command_id, CommandStatus::SystemError, code, 0);
+        // Внутренние виды (якорь, кадр, дилемма, след, конец связи роли) снаружи не принимаются:
+        // номера им выдаёт приёмная по просьбе ядра, а не по слову извне.
+        let kind = match p.kind {
+            node_kind::AXMG => SourceKind::Axmg,
+            node_kind::MAYA_UP => SourceKind::MayaUp,
+            node_kind::MAYA_DOWN => SourceKind::MayaDown,
+            node_kind::EXTERNAL => SourceKind::External,
+            _ => return Err(refuse(error_codes::INVALID_PAYLOAD)),
+        };
+        let level = self.ashti.level_id();
+        let sutra_domain = level * 100;
+        let maya_domain = level * 100 + 10;
+        let domain_id = if p.domain_id == 0 { sutra_domain } else { p.domain_id };
+        if self.ashti.index_of(domain_id).is_none() {
+            return Err(refuse(error_codes::DOMAIN_NOT_FOUND));
+        }
+
+        let known = self.receiving.registry.get(kind, p.key).is_some();
+        let id = self.receiving.number(kind, p.key);
+        let event_id = self.next_event_id();
+        let hint = (p.flags & node_flags::HAS_POSITION != 0).then_some(p.position);
+
+        let position = match self.entity_position(id) {
+            Some(pos) => pos,
+            None => self.node_position(kind, &p, hint),
+        };
+        let mut token = Token::new(id, domain_id, position, event_id);
+        token.mass = node_mass(p.weight);
+        token.state = axiom_core::STATE_ACTIVE;
+
+        // Сущности нет ни в Сутре, ни в приёмной (новый номер, или прежняя сущность
+        // отпущена сном без переноса) — запись сущности заводится в приёмной.
+        if !self.place_is_sutra(id) && !self.receiving.holds(id) {
+            self.receiving.admit(token);
+        }
+        // Взгляд в домене входа — только в точке ASHTI или опыте.
+        if domain_id != sutra_domain && domain_id != maya_domain
+            && self.ashti.find_token_by_sutra_id(domain_id, id).is_none()
+        {
+            let _ = self.ashti.inject_token(domain_id, token);
+        }
+
+        let flag = if known { node_answer::KNOWN } else { node_answer::NEW };
+        Ok(AdmittedNode { token, answer: (id, flag) })
+    }
+
+    /// Позиция сущности номера: из Сутры или из приёмной.
+    fn entity_position(&self, sutra_id: u32) -> Option<[i16; 3]> {
+        let sutra_domain = self.ashti.level_id() * 100;
+        if let Some(t) = self.ashti.find_token_by_sutra_id(sutra_domain, sutra_id) {
+            return Some(t.position);
+        }
+        self.receiving.entity(sutra_id).map(|t| t.position)
+    }
+
+    /// Стартовая разметка нового узла (docs/specs/spec-receiving.md, §3): между
+    /// позициями известных частей; подсказка снаружи уточняет (среднее с ней);
+    /// без частей — подсказка; без ничего — начало координат.
+    fn node_position(
+        &self,
+        kind: SourceKind,
+        p: &axiom_ucl::InjectNodePayload,
+        hint: Option<[i16; 3]>,
+    ) -> [i16; 3] {
+        let parts = [p.part1, p.part2];
+        let known: Vec<[i16; 3]> = parts
+            .iter()
+            .take(p.part_count.min(2) as usize)
+            .filter_map(|&key| self.receiving.registry.get(kind, key))
+            .filter_map(|id| self.entity_position(id))
+            .collect();
+        let mean = |points: &[[i16; 3]]| -> [i16; 3] {
+            let n = points.len() as i32;
+            let mut acc = [0i32; 3];
+            for pt in points {
+                for k in 0..3 {
+                    acc[k] += pt[k] as i32;
+                }
+            }
+            [(acc[0] / n) as i16, (acc[1] / n) as i16, (acc[2] / n) as i16]
+        };
+        match (known.is_empty(), hint) {
+            (false, Some(h)) => mean(&[mean(&known), h]),
+            (false, None) => mean(&known),
+            (true, Some(h)) => h,
+            (true, None) => [0, 0, 0],
+        }
+    }
+
+    /// Взгляд номера в Майе: один на номер (правило 3). Если взгляд уже есть,
+    /// второй не ставится. Майя полна — засыпает самый старый активный токен.
+    fn place_maya_view(&mut self, sutra_id: u32, position: [i16; 3], mass: u8, temperature: u8, event_id: u64) {
+        let maya_id = self.ashti.level_id() * 100 + 10;
+        if self.ashti.find_token_by_sutra_id(maya_id, sutra_id).is_some() {
+            return;
+        }
+        let mut maya_tok = Token::new(sutra_id, maya_id, position, event_id);
+        maya_tok.mass = mass;
+        maya_tok.temperature = temperature;
+        maya_tok.valence = 1;
+        maya_tok.state = axiom_core::STATE_ACTIVE;
+        match self.ashti.inject_token(maya_id, maya_tok) {
+            Ok(token_idx) => {
+                // CR-TD-01 fix: добавить во frontier → check_decay → STATE_SLEEPING
+                self.ashti.push_to_frontier(maya_id, token_idx);
+            }
+            Err(_) => {
+                // MAYA заполнена — вытесняем самый старый E1-fix токен и повторяем
+                self.ashti.sleep_oldest_active_token(maya_id);
+                if let Ok(idx) = self.ashti.inject_token(maya_id, maya_tok) {
+                    self.ashti.push_to_frontier(maya_id, idx);
+                }
+            }
         }
     }
 
@@ -2306,6 +2449,36 @@ fn build_thread_pool(worker_count: usize) -> rayon::ThreadPool {
         .expect("rayon ThreadPool build failed")
 }
 
+/// Номер и признак «новый / уже был» — в резерв ответа (`axiom_ucl::node_answer`).
+fn write_node_answer(result: &mut UclResult, sutra_id: u32, flag: u8) {
+    result.reserved[0..4].copy_from_slice(&sutra_id.to_le_bytes());
+    result.reserved[4] = flag;
+}
+
+/// Масса узла из счётчика энкодера: 50 + счётчик, не больше 255.
+fn node_mass(weight: u32) -> u8 {
+    (50 + weight.min(205)) as u8
+}
+
+/// InjectNodePayload из сырых байтов (раскладка — docs/specs/spec-port.md, §5).
+fn read_inject_node_payload(payload: &[u8; 48]) -> axiom_ucl::InjectNodePayload {
+    let u64_at = |i: usize| u64::from_le_bytes(payload[i..i + 8].try_into().unwrap());
+    let i16_at = |i: usize| i16::from_le_bytes([payload[i], payload[i + 1]]);
+    axiom_ucl::InjectNodePayload {
+        kind: payload[0],
+        shelf: payload[1],
+        part_count: payload[2],
+        flags: payload[3],
+        weight: u32::from_le_bytes([payload[4], payload[5], payload[6], payload[7]]),
+        key: u64_at(8),
+        part1: u64_at(16),
+        part2: u64_at(24),
+        position: [i16_at(32), i16_at(34), i16_at(36)],
+        domain_id: u16::from_le_bytes([payload[38], payload[39]]),
+        stream_offset: u64_at(40),
+    }
+}
+
 fn make_result(command_id: u64, status: CommandStatus, error_code: u16, events: u16) -> UclResult {
     UclResult {
         command_id,
@@ -2329,6 +2502,7 @@ fn opcode_from_u16(raw: u16) -> Option<OpCode> {
         2002 => Some(OpCode::AnnihilateToken),
         2003 => Some(OpCode::BondTokens),
         2004 => Some(OpCode::SplitToken),
+        2005 => Some(OpCode::InjectNode),
         3000 => Some(OpCode::TickForward),
         3001 => Some(OpCode::ChangeTemperature),
         3002 => Some(OpCode::ApplyGravity),

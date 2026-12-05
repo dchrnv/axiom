@@ -33,6 +33,7 @@ pub enum OpCode {
     AnnihilateToken = 2002, // Уничтожение токена
     BondTokens = 2003,      // Связать токены
     SplitToken = 2004,      // Разделить токен
+    InjectNode = 2005,      // Узел энкодера через приёмную (docs/specs/spec-port.md, §5)
 
     // --- Хронодинамика и Система (3000+) ---
     TickForward = 3000,       // Шаг симуляции
@@ -211,6 +212,59 @@ pub struct InjectFrameAnchorPayload {
     pub temperature: u8,   // 1b | начальная температура
     pub valence: i8,       // 1b | валентность (обычно 0)
     pub reserved: [u8; 22], // 22b | резерв
+}
+
+/// Payload для InjectNode (2005) — узел энкодера через приёмную.
+///
+/// Раскладка — `docs/specs/spec-port.md`, раздел 5: вид[0] + полка[1] + число частей[2] +
+/// флаги[3] + вес[4..8] + ключ[8..16] + часть 1[16..24] + часть 2[24..32] +
+/// позиция-подсказка[32..38] + домен[38..40] + место в потоке[40..48] = 48 байт.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct InjectNodePayload {
+    pub kind: u8,           // 1b | вид источника: node_kind::*
+    pub shelf: u8,          // 1b | уровень сущности у энкодера (0 — первая полка)
+    pub part_count: u8,     // 1b | 0, 1 или 2
+    pub flags: u8,          // 1b | node_flags::*
+    pub weight: u32,        // 4b | счётчик энкодера
+    pub key: u64,           // 8b | ключ узла (хеш)
+    pub part1: u64,         // 8b | ключ части 1 (того же вида)
+    pub part2: u64,         // 8b | ключ части 2
+    pub position: [i16; 3], // 6b | позиция-подсказка (если node_flags::HAS_POSITION)
+    pub domain_id: u16,     // 2b | домен входа (0 — SUTRA уровня)
+    pub stream_offset: u64, // 8b | смещение во входном потоке
+}
+
+/// Флаги узла `InjectNode` (байт 3).
+pub mod node_flags {
+    /// Позиция-подсказка задана.
+    pub const HAS_POSITION: u8 = 0x01;
+    /// Продолжение списка частей предыдущего узла.
+    pub const CONTINUATION: u8 = 0x02;
+    /// Сигнал безопасности (docs/specs/spec-receiving.md, §6).
+    pub const SAFETY: u8 = 0x04;
+}
+
+/// Виды источника узла (байт 0). Коды стабильны и не зависят от порядка в ядре.
+/// Внутренние виды (якорь, кадр, дилемма, след, конец связи роли) снаружи не принимаются.
+pub mod node_kind {
+    pub const AXMG: u8 = 1;
+    pub const MAYA_UP: u8 = 2;
+    pub const MAYA_DOWN: u8 = 3;
+    pub const EXTERNAL: u8 = 9;
+}
+
+/// Ответ ядра на `InjectNode`: номер и признак в резерве `UclResult` (байты 0..5).
+pub mod node_answer {
+    /// Узел новый: номер выдан, сущность — в приёмной.
+    pub const NEW: u8 = 1;
+    /// Узел уже был: тот же номер.
+    pub const KNOWN: u8 = 2;
+
+    /// Прочитать (номер, признак) из резерва ответа.
+    pub fn read(reserved: &[u8; 7]) -> (u32, u8) {
+        (u32::from_le_bytes([reserved[0], reserved[1], reserved[2], reserved[3]]), reserved[4])
+    }
 }
 
 /// Payload для BondTokens (2003) — создать Connection между двумя токенами.
@@ -477,5 +531,46 @@ impl UclBuilder {
         };
 
         UclCommand::new(OpCode::InjectToken, target_id, 100, 0).with_payload(&payload)
+    }
+}
+
+#[cfg(test)]
+mod inject_node_tests {
+    use super::*;
+
+    #[test]
+    fn inject_node_payload_is_48_bytes_with_spec_offsets() {
+        assert_eq!(std::mem::size_of::<InjectNodePayload>(), 48);
+        let p = InjectNodePayload {
+            kind: 1,
+            shelf: 2,
+            part_count: 2,
+            flags: node_flags::HAS_POSITION,
+            weight: 0x0403_0201,
+            key: 0x1111_1111_1111_1111,
+            part1: 0x2222_2222_2222_2222,
+            part2: 0x3333_3333_3333_3333,
+            position: [1, -1, 2],
+            domain_id: 106,
+            stream_offset: 0x4444_4444_4444_4444,
+        };
+        let cmd = UclCommand::new(OpCode::InjectNode, 100, 100, 0).with_payload(&p);
+        let b = &cmd.payload;
+        assert_eq!(&b[0..4], &[1, 2, 2, node_flags::HAS_POSITION]);
+        assert_eq!(&b[4..8], &[1, 2, 3, 4]);
+        assert_eq!(b[8], 0x11);
+        assert_eq!(b[16], 0x22);
+        assert_eq!(b[24], 0x33);
+        assert_eq!(&b[32..38], &[1, 0, 0xff, 0xff, 2, 0]);
+        assert_eq!(&b[38..40], &106u16.to_le_bytes());
+        assert_eq!(b[40], 0x44);
+    }
+
+    #[test]
+    fn node_answer_reads_number_and_flag() {
+        let mut reserved = [0u8; 7];
+        reserved[0..4].copy_from_slice(&77u32.to_le_bytes());
+        reserved[4] = node_answer::KNOWN;
+        assert_eq!(node_answer::read(&reserved), (77, node_answer::KNOWN));
     }
 }

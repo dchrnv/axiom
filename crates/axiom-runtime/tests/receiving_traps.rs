@@ -4,13 +4,13 @@
 // AXMONE: ловушки приёмной. Спека: docs/specs/spec-receiving.md.
 // Паспорт: crates/axiom-runtime/src/receiving/PASSPORT.md.
 //
-// Строгая ловушка правила 2 выключена (`#[ignore]`) и красная, пока внешний вход
-// идёт через `InjectToken` в Майю (1000 сущностей); зелёной её сделает дверь
-// `InjectNode`. Запуск: cargo test -p axiom-runtime --test receiving_traps -- --ignored
+// Вход извне — узлы через дверь приёмной (`InjectNode`). Прогон через старый
+// `InjectToken` (номер по событию, сущность в Майе) правилам не подчиняется:
+// `InjectToken` остаётся для внутренних нужд.
 
 use axiom_config::AnchorSet;
 use axiom_runtime::{AxiomEngine, Place};
-use axiom_ucl::{OpCode, UclCommand};
+use axiom_ucl::{node_answer, node_kind, InjectNodePayload, OpCode, UclCommand};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
@@ -38,13 +38,59 @@ fn engine_after_run() -> AxiomEngine {
     engine
 }
 
-/// Правило 2, строгая форма: сущность номера живёт только в Сутре или в приёмной;
-/// в Майе, опыте и доменах — взгляды.
+/// Узел с ключом `key` через дверь приёмной.
+fn node(key: u64) -> UclCommand {
+    let payload = InjectNodePayload {
+        kind: node_kind::AXMG,
+        key,
+        weight: 1,
+        position: [(key as i16).wrapping_mul(900), (key as i16).wrapping_mul(-700), 0],
+        flags: axiom_ucl::node_flags::HAS_POSITION,
+        ..Default::default()
+    };
+    UclCommand::new(OpCode::InjectNode, SUTRA_ID as u32, 100, 0).with_payload(&payload)
+}
+
+/// Тот же прогон, но вход — узлы через приёмную: 20 разных узлов по 50 раз.
+/// Возвращает движок и ответы двери (номер, признак) по порядку.
+fn engine_after_node_run() -> (AxiomEngine, Vec<(u32, u8)>) {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config");
+    let mut engine = AxiomEngine::new();
+    engine.inject_anchor_tokens(&AnchorSet::load(&dir).expect("якоря из config/"));
+    let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
+    let mut answers = Vec::new();
+    for _ in 0..50 {
+        for k in 1..=20u64 {
+            let r = engine.process_and_observe(&node(k));
+            answers.push(node_answer::read(&r.ucl_result.reserved));
+        }
+        for _ in 0..5 {
+            engine.process_command(&tick);
+        }
+    }
+    (engine, answers)
+}
+
+/// Правило 1: тот же узел — тот же номер и «уже был»; 20 разных узлов по 50 раз — 20 номеров.
 #[test]
-#[ignore = "ловушка приёмной: красная, пока внешний вход не идёт через InjectNode"]
-fn entities_live_only_in_sutra_or_receiving() {
-    let engine = engine_after_run();
+fn same_node_same_number() {
+    let (engine, answers) = engine_after_node_run();
+    let numbers: HashSet<u32> = answers.iter().map(|a| a.0).collect();
+    assert_eq!(numbers.len(), 20, "20 разных узлов — 20 номеров");
+    let new = answers.iter().filter(|a| a.1 == node_answer::NEW).count();
+    let known = answers.iter().filter(|a| a.1 == node_answer::KNOWN).count();
+    assert_eq!((new, known), (20, 980));
+    for id in numbers {
+        assert_eq!(engine.place_of(id), Place::Receiving, "сущность узла — в приёмной");
+    }
+}
+
+/// Правило 2 на прогоне через дверь: вне Сутры и приёмной сущностей нет.
+#[test]
+fn node_run_keeps_entities_in_sutra_or_receiving() {
+    let (engine, _) = engine_after_node_run();
     let mut wrong: BTreeMap<String, usize> = BTreeMap::new();
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut seen = HashSet::new();
     for d in engine.snapshot().domains {
         for t in &d.tokens {
@@ -52,12 +98,25 @@ fn entities_live_only_in_sutra_or_receiving() {
                 continue;
             }
             let place = engine.place_of(t.sutra_id);
+            *counts.entry(format!("{place:?}")).or_default() += 1;
             if place != Place::Sutra && place != Place::Receiving {
                 *wrong.entry(format!("{place:?}")).or_default() += 1;
             }
         }
     }
+    eprintln!("места номеров (вход через дверь): {counts:?}; в приёмной {}", engine.receiving().len());
     assert!(wrong.is_empty(), "сущности вне Сутры и приёмной: {wrong:?}");
+}
+
+/// Снаружи нельзя назваться внутренним видом (якорь, кадр и т. п.).
+#[test]
+fn internal_kinds_are_refused_from_outside() {
+    let mut engine = AxiomEngine::new();
+    let mut cmd = node(7);
+    cmd.payload[0] = 4; // не входит в node_kind
+    let r = engine.process_command(&cmd);
+    assert_ne!(r.error_code, 0, "чужой вид — отказ");
+    assert_eq!(engine.receiving().len(), 0);
 }
 
 /// Правило 6: перенос сном в Сутру сохраняет номер и отпускает сущность из приёмной.
@@ -105,3 +164,4 @@ fn snapshot_keeps_the_receiving() {
         assert_eq!(restored.place_of(id), Place::Receiving);
     }
 }
+
