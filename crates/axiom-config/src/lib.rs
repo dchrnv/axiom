@@ -31,6 +31,8 @@ pub mod domain_config;
 pub mod dream_config;
 pub mod heartbeat_config;
 pub mod loader;
+/// Бюджет памяти и доли Сутры
+pub mod memory_config;
 /// Пресеты токенов и связей
 pub mod preset;
 /// JSON-схемы и валидация
@@ -52,6 +54,7 @@ pub use loader::{
     AxiomConfig, ConfigError, ConfigLoader, LoadedAxiomConfig, LoaderConfig, PresetsConfig,
     RuntimeConfig, SchemaConfig,
 };
+pub use memory_config::{BudgetSetting, MemoryConfig};
 pub use preset::{ConnectionPreset, TokenPreset};
 pub use subsystem_dependencies::{NaturalTension, SubsystemDep, SubsystemDependencies};
 pub use watcher::ConfigWatcher;

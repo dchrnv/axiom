@@ -284,6 +284,19 @@ impl AshtiCore {
     }
 
     /// Найти позицию домена по domain_id.
+    /// Новые пределы домена: токены и связи (состояние и конфиг домена). Меньше
+    /// занятого не ставится. Возвращает поставленные пределы.
+    pub fn set_capacity(&mut self, domain_id: u16, tokens: usize, connections: usize) -> Option<(usize, usize)> {
+        let i = self.index_of(domain_id)?;
+        let st = &mut self.states[i];
+        st.set_capacity(tokens, connections);
+        let (t, c) = (st.token_capacity(), st.connection_capacity());
+        let cfg = &mut self.domains[i].config;
+        cfg.token_capacity = t.min(u32::MAX as usize) as u32;
+        cfg.connection_capacity = c.min(u32::MAX as usize) as u32;
+        Some((t, c))
+    }
+
     pub fn index_of(&self, domain_id: u16) -> Option<usize> {
         let base = self.level_id as u32 * 100;
         let id = domain_id as u32;

@@ -13,6 +13,7 @@ use axiom_ucl::{fatigue, node_answer, node_flags, InjectNodePayload, OpCode, Ucl
 use std::collections::BTreeMap;
 use std::path::Path;
 
+pub use axiom_config::{BudgetSetting, MemoryConfig};
 pub use axiom_runtime::DreamPhaseState;
 pub use axiom_ucl::node_kind;
 
@@ -133,6 +134,10 @@ pub struct View {
     pub last_transfer: Option<SleepTransfer>,
     /// Тиков прожито.
     pub ticks: u64,
+    /// Бюджет памяти ядра, байт (`config/memory.yaml`); `None` — бюджета нет.
+    pub memory_budget: Option<u64>,
+    /// Ёмкость Сутры: мест для токенов и для связей.
+    pub sutra_capacity: (usize, usize),
 }
 
 /// Кадр, как его видно снаружи: номер и участники (номера узлов).
@@ -154,9 +159,17 @@ impl Port {
     /// Ядро с якорями из `config_dir` (папка `config/` репозитория).
     pub fn new(config_dir: &Path) -> Result<Self, String> {
         let anchors = axiom_config::AnchorSet::load(config_dir).map_err(|e| format!("якоря: {e:?}"))?;
+        let memory = axiom_config::MemoryConfig::load(config_dir)?;
         let mut engine = AxiomEngine::new();
         engine.inject_anchor_tokens(&anchors);
+        engine.apply_memory_config(&memory);
         Ok(Self { engine, slow_path: false })
+    }
+
+    /// Бюджет памяти и доли Сутры (по умолчанию — из `config/memory.yaml` в `new`).
+    pub fn with_memory(mut self, cfg: &axiom_config::MemoryConfig) -> Self {
+        self.engine.apply_memory_config(cfg);
+        self
     }
 
     /// Чистое ядро без якорей (тесты).
@@ -221,10 +234,8 @@ impl Port {
         for row in self.engine.receiving().registry().rows() {
             *registry_by_kind.entry(format!("{:?}", row.kind)).or_insert(0) += 1;
         }
-        let mut tokens_by_domain = BTreeMap::new();
-        for d in self.engine.snapshot().domains {
-            tokens_by_domain.insert(d.domain_id, d.tokens.len());
-        }
+        let tokens_by_domain: BTreeMap<u16, usize> =
+            self.engine.ashti.all_states().into_iter().map(|(id, st)| (id, st.token_count())).collect();
         View {
             port_version: PORT_VERSION,
             memory_format: axiom_persist::FORMAT_VERSION,
@@ -235,6 +246,8 @@ impl Port {
             sleeps: self.engine.dream_phase_stats.total_sleeps,
             last_transfer: self.engine.last_sleep_transfer(),
             ticks: self.engine.tick_count,
+            memory_budget: self.engine.memory_budget().map(|b| b.budget),
+            sutra_capacity: (self.engine.sutra_capacity(), self.engine.sutra_connection_capacity()),
         }
     }
 
@@ -390,5 +403,40 @@ mod tests {
         let v = Port::bare().view();
         assert_eq!(v.port_version, PORT_VERSION);
         assert_eq!(v.memory_format, axiom_persist::FORMAT_VERSION);
+    }
+
+    #[test]
+    fn sutra_capacity_follows_the_memory_budget() {
+        let bare = Port::bare().view();
+        assert_eq!(bare.memory_budget, None, "без бюджета");
+        let cfg = MemoryConfig { budget: BudgetSetting::Bytes(64 << 20), sutra_tokens_pct: 20, sutra_links_pct: 40 };
+        let v = Port::bare().with_memory(&cfg).view();
+        assert_eq!(v.memory_budget, Some(64 << 20));
+        // 64 МБ: 20 % / 64 байта и 40 % / 64 байта
+        let per_pct = (64u64 << 20) / 100;
+        assert_eq!(v.sutra_capacity, ((per_pct * 20 / 64) as usize, (per_pct * 40 / 64) as usize));
+        assert_ne!(v.sutra_capacity, bare.sutra_capacity);
+        let off = Port::bare().with_memory(&MemoryConfig::default()).view();
+        assert_eq!(off.sutra_capacity, bare.sutra_capacity, "off — фабричная ёмкость");
+    }
+
+    #[test]
+    fn full_budgeted_sutra_still_refuses_loudly() {
+        // Крошечный бюджет: Сутре мало мест; сон не переносит лишнее — отказ виден в итоге.
+        let cfg = MemoryConfig { budget: BudgetSetting::Bytes(1 << 20), sutra_tokens_pct: 1, sutra_links_pct: 1 };
+        let mut p = Port::bare().with_memory(&cfg);
+        let cap = p.view().sutra_capacity.0;
+        for round in 0..2 {
+            for k in 0..(cap as u64 + 50) {
+                let _ = p.node(&n(1000 + k));
+                if round == 0 && k % 64 == 0 {
+                    p.tick(1);
+                }
+            }
+        }
+        p.sleep_before_shutdown(100_000);
+        let v = p.view();
+        assert!(v.tokens_by_domain[&100] <= cap);
+        assert!(v.last_transfer.is_some_and(|t| t.refused > 0) || v.receiving > 0, "лишнее не молча пропало");
     }
 }

@@ -536,6 +536,44 @@ impl AxiomEngine {
         Some(budget)
     }
 
+    /// Бюджет памяти по `config/memory.yaml` (`MemoryConfig`): бюджет приёмной и
+    /// ёмкость Сутры — доли бюджета на 64 байта токена и связи. Без бюджета (`off`,
+    /// или память системы не читается при `auto`) ёмкость Сутры не меняется.
+    /// Возвращает бюджет.
+    pub fn apply_memory_config(&mut self, cfg: &axiom_config::MemoryConfig) -> Option<MemoryBudget> {
+        use axiom_config::BudgetSetting;
+        let available = crate::receiving::memory::read_mem_available();
+        let budget = match cfg.budget {
+            BudgetSetting::Off => None,
+            BudgetSetting::Auto => available.map(MemoryBudget::auto),
+            BudgetSetting::Bytes(b) => Some(MemoryBudget::fixed(available.unwrap_or(b), b)),
+        };
+        self.set_memory_budget(budget);
+        if let Some(b) = budget {
+            const SLOT: u64 = 64;
+            let tokens = b.budget / 100 * cfg.sutra_tokens_pct as u64 / SLOT;
+            let links = b.budget / 100 * cfg.sutra_links_pct as u64 / SLOT;
+            let sutra = self.ashti.level_id() * 100;
+            self.ashti.set_capacity(sutra, tokens as usize, links as usize);
+        }
+        budget
+    }
+
+    /// Бюджет памяти, если задан.
+    pub fn memory_budget(&self) -> Option<MemoryBudget> {
+        self.memory_budget
+    }
+
+    /// Ёмкость связей Сутры текущего уровня.
+    pub fn sutra_connection_capacity(&self) -> usize {
+        let sutra_domain = self.ashti.level_id() * 100;
+        self.ashti
+            .index_of(sutra_domain)
+            .and_then(|i| self.ashti.state(i))
+            .map(|s| s.connection_capacity())
+            .unwrap_or(0)
+    }
+
     /// Сообщить доступную память системы: приёмная пересчитывает давление.
     /// Без бюджета — ничего не делает.
     pub fn report_available_memory(&mut self, available: u64) {

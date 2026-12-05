@@ -27,13 +27,17 @@ pub struct DomainState {
     indexed: usize,
 }
 
+/// Больше этого заранее не резервируется: большая ёмкость (Сутра от бюджета
+/// памяти) — предел, а не выделение; буфер растёт по мере заполнения.
+pub const PREALLOC_LIMIT: usize = 100_000;
+
 impl DomainState {
     pub fn new(config: &DomainConfig) -> Self {
         let token_cap = config.token_capacity as usize;
         let conn_cap = config.connection_capacity as usize;
         Self {
-            tokens: Vec::with_capacity(token_cap),
-            connections: Vec::with_capacity(conn_cap),
+            tokens: Vec::with_capacity(token_cap.min(PREALLOC_LIMIT)),
+            connections: Vec::with_capacity(conn_cap.min(PREALLOC_LIMIT)),
             neighbor_buffer: Vec::with_capacity(64),
             token_capacity: token_cap,
             connection_capacity: conn_cap,
@@ -99,6 +103,13 @@ impl DomainState {
 
     pub fn token_count(&self) -> usize { self.tokens.len() }
     pub fn token_capacity(&self) -> usize { self.token_capacity }
+    pub fn connection_capacity(&self) -> usize { self.connection_capacity }
+
+    /// Новые пределы токенов и связей. Меньше занятого не ставится.
+    pub fn set_capacity(&mut self, tokens: usize, connections: usize) {
+        self.token_capacity = tokens.max(self.tokens.len());
+        self.connection_capacity = connections.max(self.connections.len());
+    }
     pub fn connection_count(&self) -> usize { self.connections.len() }
 
     /// Перевести токен в STATE_SLEEPING и обнулить valence.
@@ -172,5 +183,18 @@ mod index_tests {
         for id in [10, 12, 15, 99] {
             assert_eq!(st.find_index(id), scan(&st, id), "после прямой записи, номер {id}");
         }
+    }
+
+    #[test]
+    fn big_capacity_is_a_limit_not_an_allocation() {
+        let mut cfg = DomainConfig::factory_sutra(100);
+        cfg.token_capacity = 50_000_000;
+        cfg.connection_capacity = 100_000_000;
+        let mut st = DomainState::new(&cfg);
+        assert!(st.tokens.capacity() <= PREALLOC_LIMIT && st.connections.capacity() <= PREALLOC_LIMIT);
+        assert_eq!(st.token_capacity(), 50_000_000);
+        st.add_token(tok(1)).unwrap();
+        st.set_capacity(0, 0);
+        assert_eq!(st.token_capacity(), 1, "меньше занятого не ставится");
     }
 }

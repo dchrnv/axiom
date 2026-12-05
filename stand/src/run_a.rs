@@ -186,6 +186,18 @@ pub fn deliver(port: &mut Port, node: &Node, cfg: &RunAConfig) -> Delivery {
     }
 }
 
+/// Строка отчёта: бюджет памяти и ёмкость Сутры.
+pub fn budget_line(v: &View) -> String {
+    let (t, c) = v.sutra_capacity;
+    match v.memory_budget {
+        Some(b) => format!(
+            "- **Бюджет памяти:** {} МБ (`config/memory.yaml`); Сутре мест {t}, связей {c}.\n",
+            b >> 20
+        ),
+        None => format!("- **Бюджет памяти:** нет; Сутра фабричная — мест {t}, связей {c}.\n"),
+    }
+}
+
 fn sutra_of(v: &View) -> usize {
     v.tokens_by_domain.get(&SUTRA).copied().unwrap_or(0)
 }
@@ -306,6 +318,7 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
     s += &format!("- **Дата:** {date}\n");
     if let Some(r) = results.first() {
         s += &format!("- **Порт:** {} · **формат памяти:** {}\n", r.view_end.port_version, r.view_end.memory_format);
+        s += &budget_line(&r.view_end);
     }
     if let Some(r) = results.first() {
         s += &format!("- **Энкодер:** {}\n", r.encoder);

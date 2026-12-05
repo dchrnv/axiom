@@ -11,7 +11,7 @@
 // точку, — соседи по осям этого домена; так кадры сводят сущности между собой.
 
 use crate::encoder::Encoder;
-use crate::run_a::{deliver, sutra_full, Delivery, RunAConfig};
+use crate::run_a::{budget_line, deliver, sutra_full, Delivery, RunAConfig};
 use axiom_port::{DreamPhaseState, Node, Port};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Instant;
@@ -58,6 +58,8 @@ pub struct AccResult {
     /// Описание энкодера для отчёта.
     pub encoder: &'static str,
     pub is_sieve: bool,
+    /// Бюджет памяти и ёмкость Сутры (строка отчёта).
+    pub budget: String,
     pub steps: Vec<AccStep>,
     /// Точки ролей: из скольких корпусов головы кадров, легших в точку → число точек.
     pub points_by_corpus_count: BTreeMap<usize, usize>,
@@ -211,6 +213,7 @@ pub fn run_accumulate(mut port: Port, corpora: &[(String, Vec<u8>)], cfg: &RunAC
     AccResult {
         encoder: enc.describe(),
         is_sieve,
+        budget: budget_line(&port.view()),
         steps,
         points_by_corpus_count, pairs, frames_total: frames.len(), frames_without_participants: without,
     }
@@ -235,6 +238,7 @@ pub fn render_accumulate(date: &str, cfg: &RunAConfig, r: &AccResult) -> String 
     s += "# Прогон A, накопление — корпуса подряд в одно ядро\n\n";
     s += &format!("- **Дата:** {date}\n");
     s += &format!("- **Энкодер:** {}\n", r.encoder);
+    s += &r.budget;
     s += "- Одно ядро с якорями из `config/` и один энкодер на все корпуса; между корпусами — простой, конец сессии (сон, отдых, пробуждение).\n";
     s += &format!(
         "- **Подача:** {} узлов на тик; путь — {}; простой после корпуса — {} тиков.\n",
