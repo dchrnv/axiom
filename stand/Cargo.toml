@@ -16,3 +16,4 @@ serde_json = { workspace = true }
 serde_yaml = { workspace = true }
 axiom-port = { path = "../crates/axiom-port" }
 ureq = { version = "2", features = ["json"] }
+axmg = { git = "https://github.com/dchrnv/axmg", rev = "f49346bfe8b3cc54c4ec2c58fd461d0ea727a625" }

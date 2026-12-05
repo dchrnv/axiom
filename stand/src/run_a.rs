@@ -5,9 +5,9 @@
 // сито юникода и порт; стенд считает, что видно снаружи: новые сущности по
 // порциям, отказы двери, сны и переносы, размеры приёмной и Сутры, скорость.
 
-use crate::sieve::{Piece, Sieve};
+use crate::encoder::{is_bad_byte, AxmgStats, Encoder};
 use axiom_port::{Answer, Node, Port, Refusal, View};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
 /// Домен Сутры.
@@ -81,8 +81,16 @@ pub struct Portion {
 #[derive(Debug, Clone)]
 pub struct CorpusResult {
     pub name: String,
+    /// Описание энкодера для отчёта.
+    pub encoder: &'static str,
+    /// Счётчики axmg, если энкодер — axmg.
+    pub axmg: Option<AxmgStats>,
+    /// Различных ключей по полкам.
+    pub by_shelf: BTreeMap<u8, u64>,
     pub bytes: usize,
+    /// Узлов подано, кроме байтов вне UTF-8 (у сита — символов).
     pub chars: u64,
+    /// Байтов вне UTF-8 (только сито).
     pub bad_bytes: u64,
     /// Ответов NEW всего.
     pub new_total: u64,
@@ -95,6 +103,8 @@ pub struct CorpusResult {
     pub wait_ticks: u64,
     /// Узлов, брошенных после `max_wait_ticks`.
     pub dropped: u64,
+    /// Подача остановлена: причина и байт корпуса.
+    pub stopped: Option<(String, u64)>,
     pub secs: f64,
     pub curve: Vec<Portion>,
     /// Вид после последней порции, до сна перед выключением.
@@ -122,6 +132,20 @@ impl CorpusResult {
             0.0
         }
     }
+}
+
+/// Сутра полна: последний сон не смог перенести часть сущностей. Подача дальше
+/// только копит ожидание у двери, поэтому стенд останавливается и пишет, где.
+pub fn sutra_full(port: &Port) -> Option<String> {
+    let v = port.view();
+    v.last_transfer.filter(|t| t.refused > 0).map(|t| {
+        format!(
+            "Сутра полна ({} токенов): сон не перенёс {} сущностей, приёмная {}",
+            sutra_of(&v),
+            t.refused,
+            v.receiving
+        )
+    })
 }
 
 /// Что вышло с одним узлом у двери.
@@ -166,14 +190,14 @@ fn sutra_of(v: &View) -> usize {
     v.tokens_by_domain.get(&SUTRA).copied().unwrap_or(0)
 }
 
-/// Прогнать один корпус через свежее ядро.
-pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) -> CorpusResult {
+/// Прогнать один корпус через свежее ядро и свежий энкодер.
+pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig, mut enc: Encoder) -> CorpusResult {
     let started = Instant::now();
     let total = bytes.len().max(1);
     let portion_bytes = total.div_ceil(cfg.portions.max(1));
     let mut next_cut = portion_bytes;
 
-    let mut seen: HashSet<u64> = HashSet::new();
+    let mut seen: HashMap<u64, u8> = HashMap::new();
     let (mut chars, mut bad, mut new_total, mut sent) = (0u64, 0u64, 0u64, 0u64);
     let (mut refused_nodes, mut wait_ticks, mut dropped) = (0u64, 0u64, 0u64);
     let mut refusals = Refusals::default();
@@ -195,29 +219,28 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
         *p_first = 0;
     };
 
-    for piece in Sieve::new(bytes) {
-        let off = match piece {
-            Piece::Char(_, o) => {
-                chars += 1;
-                o
-            }
-            Piece::Byte(_, o) => {
-                bad += 1;
-                o
-            }
-        } as usize;
+    let mut stopped = None;
+    enc.each(bytes, |node: &Node| {
+        let off = node.stream_offset as usize;
         while off >= next_cut {
-            cut(&port, chars + bad - 1, &mut p_new, &mut p_first);
+            cut(&port, chars + bad, &mut p_new, &mut p_first);
             next_cut += portion_bytes;
         }
-        let node = piece.node();
-        if seen.insert(node.key) {
+        if is_bad_byte(node) {
+            bad += 1;
+        } else {
+            chars += 1;
+        }
+        if seen.insert(node.key, node.shelf).is_none() {
             p_first += 1;
         }
-        let d = deliver(&mut port, &node, cfg);
+        let d = deliver(&mut port, node, cfg);
         if let Some(r) = d.first_refusal {
             refused_nodes += 1;
             refusals.count(r);
+            if let Some(why) = sutra_full(&port) {
+                stopped = Some((why, node.stream_offset));
+            }
         }
         wait_ticks += d.waited as u64;
         match d.answer {
@@ -232,7 +255,8 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
         if sent % cfg.nodes_per_tick.max(1) as u64 == 0 {
             port.tick(1);
         }
-    }
+        stopped.is_none()
+    });
     port.tick(cfg.idle_ticks);
     cut(&port, chars + bad, &mut p_new, &mut p_first);
     let secs = started.elapsed().as_secs_f64();
@@ -241,8 +265,19 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
     port.sleep_before_shutdown(1_000_000);
     let view_end = port.view();
 
+    let mut by_shelf = BTreeMap::new();
+    for shelf in seen.values() {
+        *by_shelf.entry(*shelf).or_insert(0) += 1;
+    }
+    let axmg = match &enc {
+        Encoder::Axmg(a) => Some(a.stats),
+        Encoder::Sieve => None,
+    };
     CorpusResult {
         name: name.to_string(),
+        encoder: enc.describe(),
+        axmg,
+        by_shelf,
         bytes: bytes.len(),
         chars,
         bad_bytes: bad,
@@ -252,6 +287,7 @@ pub fn run_corpus(mut port: Port, name: &str, bytes: &[u8], cfg: &RunAConfig) ->
         refusals,
         wait_ticks,
         dropped,
+        stopped,
         secs,
         curve,
         view_fed,
@@ -266,12 +302,14 @@ fn mb(bytes: usize) -> String {
 /// Отчёт прогона A (markdown).
 pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -> String {
     let mut s = String::new();
-    s += "# Прогон A — Аксиом на сырых корпусах\n\n";
+    s += if results.first().is_some_and(|r| r.axmg.is_some()) { "# Прогон B — Аксиом на корпусах через axmg\n\n" } else { "# Прогон A — Аксиом на сырых корпусах\n\n" };
     s += &format!("- **Дата:** {date}\n");
     if let Some(r) = results.first() {
         s += &format!("- **Порт:** {} · **формат памяти:** {}\n", r.view_end.port_version, r.view_end.memory_format);
     }
-    s += "- **Энкодер:** сито юникода — одна сущность на символ UTF-8, байт вне кодировки — отдельная сущность со своим местом.\n";
+    if let Some(r) = results.first() {
+        s += &format!("- **Энкодер:** {}\n", r.encoder);
+    }
     s += &format!(
         "- **Подача:** {} узлов на тик; путь — {}; ожидание после отказа — до {} тиков; простой после подачи — {} тиков.\n",
         cfg.nodes_per_tick,
@@ -283,14 +321,14 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
     s += "- Каждый корпус — свежее ядро с якорями из `config/`. В конце — сон перед выключением.\n\n";
 
     s += "## Итог\n\n";
-    s += "| корпус | размер | символов | байт вне UTF-8 | различных | ответов NEW | из них в Сутре | отпущено разовых | кадров ткача | отказов | брошено | снов | Сутра в конце | приёмная в конце | узлов/с |\n";
+    s += "| корпус | размер | узлов подано | из них байт вне UTF-8 | различных | ответов NEW | из них в Сутре | отпущено разовых | кадров ткача | отказов | брошено | снов | Сутра в конце | приёмная в конце | узлов/с |\n";
     s += "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
     for r in results {
         s += &format!(
             "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {:.0} |\n",
             r.name,
             mb(r.bytes),
-            r.chars,
+            r.chars + r.bad_bytes,
             r.bad_bytes,
             r.distinct,
             r.new_total,
@@ -304,6 +342,11 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
             r.view_end.receiving,
             r.nodes_per_sec()
         );
+    }
+    for r in results {
+        if let Some((why, at)) = &r.stopped {
+            s += &format!("\n**{}: подача остановлена на байте {} из {}.** {}.\n", r.name, at, r.bytes, why);
+        }
     }
     s += "\n«Из них в Сутре» — различных сущностей корпуса, перенесённых сном в Сутру (токены Сутры без якорей и кадров). «Отпущено разовых» — остальные: сон отпустил их как неподтверждённые (встречены один раз). «Кадров ткача» — кадры, рождённые внутри уровня; есть только на медленном пути, сон переносит их в Сутру всегда. Номер отпущенной сущности остаётся в реестре; если она придёт снова, дверь ответит KNOWN, поэтому ответов NEW всегда столько же, сколько различных ключей.\n\n";
 
@@ -321,6 +364,16 @@ pub fn render_report_a(date: &str, cfg: &RunAConfig, results: &[CorpusResult]) -
             r.refusals.other,
             r.wait_ticks
         );
+        if let Some(a) = r.axmg {
+            s += &format!(
+                "axmg: оборотов {}, байтов нижнего уровня {}, рождённых узлов {}, встреч {}, наибольшая полка {}.\n\n",
+                a.turns, a.leaves, a.born, a.meetings, a.max_shelf
+            );
+        }
+        if r.by_shelf.len() > 1 {
+            let rows: Vec<String> = r.by_shelf.iter().map(|(k, n)| format!("{k}: {n}")).collect();
+            s += &format!("Различных по полкам: {}.\n\n", rows.join(", "));
+        }
         s += "Кривая роста по порциям:\n\n";
         s += "| порция | пройдено кусков | NEW в порции | впервые в корпусе | приёмная | Сутра | снов | тиков |\n";
         s += "|---|---|---|---|---|---|---|---|\n";
@@ -372,7 +425,7 @@ mod tests {
         let frames = |idle| {
             let cfg = RunAConfig { slow_path: true, idle_ticks: idle, ..Default::default() };
             let port = Port::bare().with_slow_path(true);
-            run_corpus(port, "мал", text.as_bytes(), &cfg).frames()
+            run_corpus(port, "мал", text.as_bytes(), &cfg, Encoder::sieve()).frames()
         };
         assert_eq!(frames(0), 0, "подача короче трёх просмотров — кадров нет");
         assert!(frames(IDLE_TICKS) > 0, "простой даёт ткачу досмотреть");
@@ -382,7 +435,7 @@ mod tests {
     fn run_a_counts_new_and_distinct_on_a_small_text() {
         let text = "абракадабра abracadabra ".repeat(50);
         let cfg = RunAConfig { nodes_per_tick: 8, portions: 4, ..Default::default() };
-        let r = run_corpus(Port::bare(), "мал", text.as_bytes(), &cfg);
+        let r = run_corpus(Port::bare(), "мал", text.as_bytes(), &cfg, Encoder::sieve());
         assert_eq!(r.chars, text.chars().count() as u64);
         assert_eq!(r.bad_bytes, 0);
         assert_eq!(r.distinct, 11); // а б р к д a b r c d пробел

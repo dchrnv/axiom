@@ -7,7 +7,9 @@
 //   cargo run -p axiom-stand -- c       прогон C: модель отдельно
 //   cargo run --release -p axiom-stand -- a <файлы…> [--slow] [--per-tick N] [--idle N]
 //                                       прогон A: Аксиом на сырых корпусах
-//   cargo run --release -p axiom-stand -- acc <файлы…> [--slow] [--per-tick N] [--idle N]
+//   cargo run --release -p axiom-stand -- b <файлы…> [--slow] [--per-tick N] [--idle N]
+//                                       прогон B: то же, что A, энкодер — axmg
+//   cargo run --release -p axiom-stand -- acc <файлы…> [--axmg] [--slow] [--per-tick N] [--idle N]
 //                                       накопление: корпуса подряд в одно ядро
 
 use axiom_stand::*;
@@ -18,13 +20,14 @@ fn main() {
     let result = match cmd.as_str() {
         "check" => check(),
         "c" | "C" => run_c(),
-        "a" | "A" => run_a(),
+        "a" | "A" => run_a(false),
+        "b" | "B" => run_a(true),
         "acc" | "ACC" => run_acc(),
-        "b" | "B" | "d" | "D" | "e" | "E" => Err(format!(
-            "прогон {} ещё не собран. Готовы: a (сырые корпуса), c (модель отдельно).",
+        "d" | "D" | "e" | "E" => Err(format!(
+            "прогон {} ещё не собран. Готовы: a (сырые корпуса, сито), b (сырые корпуса, axmg), acc (накопление), c (модель отдельно).",
             cmd.to_uppercase()
         )),
-        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A; acc <файлы…> — накопление; c — прогон C (модель отдельно)".into()),
+        _ => Err("команды: check — связь с моделью; a <файлы…> — прогон A (сито); b <файлы…> — прогон B (axmg); acc <файлы…> [--axmg] — накопление; c — прогон C (модель отдельно)".into()),
     };
     if let Err(e) = result {
         eprintln!("\n✗ {e}");
@@ -110,15 +113,17 @@ fn run_c() -> Result<(), String> {
     Ok(())
 }
 
-fn parse_a_args() -> Result<(axiom_stand::run_a::RunAConfig, Vec<std::path::PathBuf>), String> {
+fn parse_a_args() -> Result<(axiom_stand::run_a::RunAConfig, Vec<std::path::PathBuf>, bool), String> {
     use axiom_stand::run_a::*;
     let args: Vec<String> = std::env::args().skip(2).collect();
     let mut cfg = RunAConfig::default();
     let mut files = Vec::new();
+    let mut axmg = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--slow" => cfg.slow_path = true,
+            "--axmg" => axmg = true,
             "--idle" => {
                 i += 1;
                 cfg.idle_ticks = args.get(i).and_then(|v| v.parse().ok()).ok_or("--idle N")?;
@@ -132,9 +137,9 @@ fn parse_a_args() -> Result<(axiom_stand::run_a::RunAConfig, Vec<std::path::Path
         i += 1;
     }
     if files.is_empty() {
-        return Err("прогон A: укажи файлы корпусов".into());
+        return Err("укажи файлы корпусов".into());
     }
-    Ok((cfg, files))
+    Ok((cfg, files, axmg))
 }
 
 fn stamp_now() -> String {
@@ -156,29 +161,43 @@ fn write_report(suffix: &str, report: &str, stamp: &str) -> Result<(), String> {
 
 fn run_acc() -> Result<(), String> {
     use axiom_stand::accumulate::*;
-    let (cfg, files) = parse_a_args()?;
+    use axiom_stand::encoder::Encoder;
+    let (cfg, files, axmg) = parse_a_args()?;
     let mut corpora = Vec::new();
     for f in &files {
         let bytes = std::fs::read(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         corpora.push((name, bytes));
     }
-    println!("Накопление: {} корпусов в одно ядро …", corpora.len());
+    let enc = if axmg { Encoder::axmg() } else { Encoder::sieve() };
+    println!("Накопление: {} корпусов в одно ядро, энкодер — {} …", corpora.len(), enc.name());
     let port = axiom_port::Port::new(&repo_root().join("config"))?.with_slow_path(cfg.slow_path);
-    let r = run_accumulate(port, &corpora, &cfg);
+    let r = run_accumulate(port, &corpora, &cfg, enc);
     for t in &r.steps {
         println!(
-            "  {}: различных {}, знакомы по прежним {}, кадров {} (общая точка с другим корпусом {}), Сутра {} — {:.1} с",
-            t.name, t.distinct, t.known_before, t.frames_born, t.frames_shared_point, t.sutra_after_sleep, t.secs
+            "  {}: различных {}, знакомы по прежним {} (составных {}), собраны из частей прежних {}, прежних составных в деле {}, кадров {} (общая точка с другим корпусом {}), Сутра {} — {:.1} с",
+            t.name,
+            t.distinct,
+            t.known_before,
+            t.known_before_composite,
+            t.parts_from_earlier,
+            t.earlier_reused,
+            t.frames_born,
+            t.frames_shared_point,
+            t.sutra_after_sleep,
+            t.secs
         );
     }
     let stamp = stamp_now();
-    write_report("ACC", &render_accumulate(&format!("{stamp} UTC"), &cfg, &r), &stamp)
+    let suffix = format!("ACC{}{}", if axmg { "-axmg" } else { "" }, if cfg.slow_path { "-slow" } else { "" });
+    write_report(&suffix, &render_accumulate(&format!("{stamp} UTC"), &cfg, &r), &stamp)
 }
 
-fn run_a() -> Result<(), String> {
+fn run_a(axmg_flag: bool) -> Result<(), String> {
+    use axiom_stand::encoder::Encoder;
     use axiom_stand::run_a::*;
-    let (cfg, files) = parse_a_args()?;
+    let (cfg, files, axmg_arg) = parse_a_args()?;
+    let axmg = axmg_flag || axmg_arg;
     let root = repo_root();
     let mut results = Vec::new();
     for f in &files {
@@ -187,7 +206,8 @@ fn run_a() -> Result<(), String> {
         print!("  {name} ({} байт) … ", bytes.len());
         let _ = std::io::stdout().flush();
         let port = axiom_port::Port::new(&root.join("config"))?.with_slow_path(cfg.slow_path);
-        let r = run_corpus(port, &name, &bytes, &cfg);
+        let enc = if axmg { Encoder::axmg() } else { Encoder::sieve() };
+        let r = run_corpus(port, &name, &bytes, &cfg, enc);
         println!(
             "{:.1} с, {:.0} узлов/с, различных {}, NEW {}, снов {}",
             r.secs,
@@ -199,5 +219,6 @@ fn run_a() -> Result<(), String> {
         results.push(r);
     }
     let stamp = stamp_now();
-    write_report("A", &render_report_a(&format!("{stamp} UTC"), &cfg, &results), &stamp)
+    let suffix = format!("{}{}", if axmg { "B" } else { "A" }, if cfg.slow_path { "-slow" } else { "" });
+    write_report(&suffix, &render_report_a(&format!("{stamp} UTC"), &cfg, &results), &stamp)
 }
