@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2024-2026 Chernov Denys
 //
-// AXMONE КТ1, шаг 1: все места, где рождается sutra_id, собраны в одном файле.
+// AXMONE КТ1: ключи источников для реестра Сутры и единственная FNV-1a на
+// `axiom-runtime`.
 //
-// Формулы перенесены ДОСЛОВНО из прежних мест (engine.rs, subsystem_gravity.rs,
-// orchestrator.rs, weavers/frame.rs, context_recognizer/dilemma/detector.rs,
-// context_recognizer/dilemma_store.rs). Поведение не изменено.
-//
-// На следующих шагах КТ1 эти функции переключатся на реестр Сутры,
-// и тест-ловушка внизу станет зелёным. См. docs/specs/spec-kt1-identity.md.
+// Номер `sutra_id` выдаёт только реестр Сутры уровня (`sutra_registry`) по паре
+// (вид источника, ключ). Здесь — как каждый источник строит свой ключ. Старые
+// формулы «ключ → номер» (шаг 1) удалены на шаге 5, когда ловушка внизу
+// позеленела. См. docs/specs/spec-kt1-identity.md.
 
 /// FNV-1a, 64 бита — единственная копия на `axiom-runtime` (КТ1, шаг 4).
 ///
@@ -68,62 +67,6 @@ pub(crate) fn dilemma_key(lineage_hash: u64, signal: u8) -> u64 {
     fnv1a64(&bytes)
 }
 
-/// [КТ1 шаг 3: больше не вызывается движком — номер якоря выдаёт реестр; формула
-/// оставлена для ловушки до шага 5.]
-/// Якорь из конфига (subsystem anchor). Было: engine.rs `fnv1a_anchor_id`
-/// и копия в subsystem_gravity.rs.
-///
-/// Диапазон: 0x8000_0001..=0xFFFF_FFFF (старший бит установлен).
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn anchor_id(id: &str) -> u32 {
-    let h = fnv1a64(id.as_bytes());
-    let low = (h & 0x7FFF_FFFF) as u32;
-    0x8000_0000 | if low == 0 { 1 } else { low }
-}
-
-/// Кадр, найденный ткачом (FrameWeaver). Было: `FrameWeaver::proposed_id_from_hash`.
-/// Нижние 32 бита lineage_hash, не 0.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn frame_anchor_id(hash: u64) -> u32 {
-    let low = (hash & 0xFFFF_FFFF) as u32;
-    if low == 0 {
-        1
-    } else {
-        low
-    }
-}
-
-/// Активная дилемма, сигнал A (ValueConflict). Было: detector.rs, префикс 0x4000_0000.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn dilemma_signal_a_id(lineage_hash: u64) -> u32 {
-    ((lineage_hash >> 32) as u32) | 0x4000_0000
-}
-
-/// Активная дилемма, сигнал B (стресс). Было: detector.rs, префикс 0x5000_0000.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn dilemma_signal_b_id(lineage_hash: u64) -> u32 {
-    ((lineage_hash >> 32) as u32) | 0x5000_0000
-}
-
-/// Активная дилемма, сигнал C (corpus callosum). Было: detector.rs, префикс 0x6000_0000.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn dilemma_signal_c_id(lineage_hash: u64) -> u32 {
-    ((lineage_hash >> 32) as u32) | 0x6000_0000
-}
-
-/// Разрешённая дилемма, кристаллизация в EXPERIENCE. Было: dilemma_store.rs,
-/// префикс 0x8000_0000.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn resolved_dilemma_id(lineage_hash: u64) -> u32 {
-    ((lineage_hash >> 32) as u32) | 0x8000_0000
-}
-
-/// След напряжения после разрешения дилеммы (TensionTrace). Было: engine.rs.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn tension_trace_id(created_at: u64) -> u32 {
-    (created_at as u32).wrapping_add(0xD000_0001).max(1)
-}
-
 /// Ключ точки роли для реестра (вид RolePoint, КТ1 шаг 3в): домен и три
 /// координаты упакованы в 64 бита без хеша, поэтому разные точки всегда
 /// дают разные ключи.
@@ -134,23 +77,11 @@ pub(crate) fn role_point_key(domain_id: u16, pos: [i16; 3]) -> u64 {
         | (pos[2] as u16 as u64)
 }
 
-/// Конец связи роли ASHTI в MAYA (orchestrator). Было: orchestrator.rs
-/// `domain_position_hash`. Старая формула, оставлена для ловушки до шага 5.
-#[cfg_attr(not(test), allow(dead_code))]
-pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
-    let h = pos
-        .iter()
-        .fold(Fnv1a::new().word(domain_id as u64), |h, &v| h.word(v as u16 as u64))
-        .finish();
-    let id = (h & 0x0FFF_FFFF) as u32;
-    if id == 0 { 1 } else { id }
+/// Ключ копии кадра при развёртке в другой домен (`UnfoldFrame`, вид `Frame`):
+/// lineage_hash кадра, смешанный с номером домена — у копии в каждом домене свой номер.
+pub(crate) fn unfold_copy_key(lineage_hash: u64, target_domain: u16) -> u64 {
+    lineage_hash ^ (target_domain as u64).wrapping_mul(0x9e3779b97f4a7c15)
 }
-
-// Ещё два источника были в engine.rs: счётчик движка sutra_id = event_id для слоевых
-// и доменных якорей и для токенов без предложенного номера, и номер, присланный
-// снаружи в InjectToken.reserved[0..4]. КТ1 шаг 3: якоря и внешние токены получают
-// номер у реестра (виды Anchor / External), чтение reserved[0..4] закрыто.
-// Ловушка пока проверяет старые формулы и счётчик («event»); переписывается на шаге 5.
 
 #[cfg(test)]
 mod fnv_tests {
@@ -185,9 +116,14 @@ mod role_point_key_tests {
     }
 }
 
+/// ЛОВУШКА КТ1 — проверяет настоящую выдачу: все источники уровня берут номер у
+/// одного реестра Сутры через те же функции ключей, что и движок. Красной была на
+/// шагах 1–4 (источники делили одно 32-битное пространство без разграничения),
+/// позеленела на шаге 5.
 #[cfg(test)]
 mod kt1_trap {
     use super::*;
+    use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
     use std::collections::HashMap;
 
     /// Детерминированный «хэш» для синтетических ключей (splitmix64).
@@ -198,61 +134,75 @@ mod kt1_trap {
         x ^ (x >> 31)
     }
 
-    /// Все источники номеров, каждый на своих ключах.
-    /// Ключ — то, что источник считает «тем же самым»: тот же ключ обязан давать
-    /// тот же номер, разные ключи — разные номера.
-    fn issue(source: &str, i: u64) -> u32 {
-        // Соль на источник: разные источники хэшируют разные вещи.
-        let salt = source.bytes().fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
-        let h = mix(i ^ mix(salt));
-        match source {
-            "anchor" => anchor_id(&format!("anchor-{i}")),
-            "frame" => frame_anchor_id(h),
-            "dilemma_a" => dilemma_signal_a_id(h),
-            "dilemma_b" => dilemma_signal_b_id(h),
-            "dilemma_c" => dilemma_signal_c_id(h),
-            "resolved" => resolved_dilemma_id(h),
-            "tension" => tension_trace_id(i + 1),
-            "role_link" => role_link_target_id(
-                101 + (i % 8) as u16,
-                [(i % 2000) as i16, ((i / 2000) % 2000) as i16, (i / 4_000_000) as i16],
-            ),
-            "event" => (i + 1) as u32,
-            _ => unreachable!(),
+    fn subsystem_anchor(i: u64) -> axiom_config::Anchor {
+        axiom_config::Anchor {
+            id: format!("anchor-{i}"),
+            word: String::new(),
+            aliases: Vec::new(),
+            tags: Vec::new(),
+            position: [0; 3],
+            shell: [0; 8],
+            description: String::new(),
+            layer: Default::default(),
         }
     }
 
-    const SOURCES: [&str; 9] = [
-        "anchor", "frame", "dilemma_a", "dilemma_b", "dilemma_c", "resolved", "tension",
-        "role_link", "event",
+    /// Все источники номеров уровня, каждый на своих ключах, — через реестр.
+    /// Ключ — то, что источник считает «тем же самым»: тот же ключ обязан давать
+    /// тот же номер, разные ключи — разные номера.
+    fn issue(reg: &SharedSutraRegistry, source: &str, i: u64) -> u32 {
+        // Соль на источник: разные источники хэшируют разные вещи.
+        let salt = source.bytes().fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(b as u64));
+        let h = mix(i ^ mix(salt));
+        let (kind, key) = match source {
+            "anchor" => (SourceKind::Anchor, anchor_key("subsystem", &subsystem_anchor(i))),
+            "frame" => (SourceKind::Frame, h),
+            "unfold" => (SourceKind::Frame, unfold_copy_key(h, 101 + (i % 8) as u16)),
+            "dilemma_a" => (SourceKind::Dilemma, dilemma_key(h, b'A')),
+            "dilemma_b" => (SourceKind::Dilemma, dilemma_key(h, b'B')),
+            "dilemma_c" => (SourceKind::Dilemma, dilemma_key(h, b'C')),
+            "resolved" => (SourceKind::Frame, h),
+            "tension" => (SourceKind::Tension, i + 1),
+            "role_link" => (
+                SourceKind::RolePoint,
+                role_point_key(
+                    101 + (i % 8) as u16,
+                    [(i % 2000) as i16, ((i / 2000) % 2000) as i16, (i / 4_000_000) as i16],
+                ),
+            ),
+            "event" => (SourceKind::External, i + 1),
+            _ => unreachable!(),
+        };
+        reg.register(kind, key)
+    }
+
+    const SOURCES: [&str; 10] = [
+        "anchor", "frame", "unfold", "dilemma_a", "dilemma_b", "dilemma_c", "resolved",
+        "tension", "role_link", "event",
     ];
 
-    /// Тот же ключ → тот же номер. Это свойство уже есть и должно сохраниться.
+    /// Тот же ключ → тот же номер.
     #[test]
     fn same_key_same_id() {
+        let reg = SharedSutraRegistry::new();
         for s in SOURCES {
             for i in 0..1000 {
-                assert_eq!(issue(s, i), issue(s, i), "{s}: номер для ключа {i} не стабилен");
+                assert_eq!(issue(&reg, s, i), issue(&reg, s, i), "{s}: номер для ключа {i} не стабилен");
             }
         }
     }
 
     /// ЛОВУШКА КТ1. Разные (источник, ключ) никогда не получают один номер.
-    ///
-    /// Сейчас КРАСНЫЙ: источники делят одно 32-битное пространство без
-    /// разграничения. Включается (снимается ignore) в конце КТ1, когда номера
-    /// выдаёт реестр Сутры.
-    ///
-    /// Запуск вручную: cargo test -p axiom-runtime kt1_trap -- --ignored
     #[test]
-    #[ignore = "КТ1: красный, пока номера не выдаёт реестр Сутры"]
     fn distinct_keys_never_share_id() {
         const N: u64 = 100_000;
+        let reg = SharedSutraRegistry::new();
         let mut owner: HashMap<u32, (&str, u64)> = HashMap::new();
         let mut clashes: HashMap<(&str, &str), (u64, u32)> = HashMap::new();
         for s in SOURCES {
             for i in 0..N {
-                let id = issue(s, i);
+                let id = issue(&reg, s, i);
+                assert_ne!(id, 0, "{s}: номер 0 зарезервирован под «нет номера»");
                 match owner.get(&id) {
                     Some(&(s0, i0)) if (s0, i0) != (s, i) => {
                         clashes.entry((s0, s)).or_insert((0, id)).0 += 1;
@@ -275,5 +225,7 @@ mod kt1_trap {
                 report.join("\n")
             );
         }
+        // номера плотные: ровно столько, сколько разных сущностей
+        assert_eq!(reg.len(), owner.len());
     }
 }

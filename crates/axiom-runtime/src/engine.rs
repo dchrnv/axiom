@@ -1127,7 +1127,7 @@ impl AxiomEngine {
         // (вид Frame, ключ — lineage_hash, смешанный с доменом, как было в формуле).
         let new_anchor_id = self.sutra_id(
             SourceKind::Frame,
-            restored.anchor.lineage_hash ^ (target_domain as u64).wrapping_mul(0x9e3779b97f4a7c15),
+            crate::sutra_ids::unfold_copy_key(restored.anchor.lineage_hash, target_domain),
         );
         let mut new_anchor = restored.anchor;
         new_anchor.sutra_id = new_anchor_id;
