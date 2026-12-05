@@ -203,3 +203,55 @@ fn frames_get_ids_from_engine_registry_even_with_replaced_weaver() {
         Some((SourceKind::Frame, _))
     ));
 }
+
+/// Связи ролей 0x08xx в MAYA.
+fn role_links(engine: &AxiomEngine) -> Vec<axiom_core::Connection> {
+    engine
+        .snapshot()
+        .domains
+        .iter()
+        .find(|d| d.domain_id == MAYA_ID)
+        .map(|d| d.connections.iter().filter(|c| c.link_type & 0xFF00 == 0x0800).copied().collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn role_link_targets_come_from_registry_as_role_points() {
+    let mut engine = AxiomEngine::new();
+    // маршрутизация SUTRA → ASHTI → MAYA идёт через process_and_observe
+    for i in 0..12u32 {
+        let mut cmd = UclCommand::new(OpCode::InjectToken, SUTRA_ID as u32, 100, 0);
+        cmd.payload[0] = (SUTRA_ID & 0xff) as u8;
+        cmd.payload[1] = (SUTRA_ID >> 8) as u8;
+        cmd.payload[4..8].copy_from_slice(&(40.0 + i as f32 * 7.0).to_le_bytes());
+        engine.process_and_observe(&cmd);
+    }
+    let links = role_links(&engine);
+    assert!(!links.is_empty(), "маршрутизация дала связи ролей в MAYA");
+
+    let mut points = std::collections::HashSet::new();
+    for c in &links {
+        match engine.sutra_registry().source_of(c.target_id) {
+            Some((SourceKind::RolePoint, key)) => {
+                let domain = (key >> 48) as u16;
+                assert!((101..=108).contains(&domain), "точка роли в ASHTI, а не в {domain}");
+                points.insert(key);
+            }
+            other => panic!("конец связи {} не точка роли: {other:?}", c.target_id),
+        }
+        assert!(
+            matches!(engine.sutra_registry().source_of(c.source_id), Some((SourceKind::External, _))),
+            "начало связи — номер входного токена"
+        );
+    }
+
+    // одна точка — один номер: строк RolePoint ровно столько, сколько разных точек
+    let role_rows = engine
+        .sutra_registry()
+        .rows()
+        .into_iter()
+        .filter(|r| r.kind == SourceKind::RolePoint)
+        .count();
+    assert_eq!(role_rows, points.len(), "у одной точки не два номера");
+    eprintln!("12 входов → {} связей ролей, {} разных точек", links.len(), points.len());
+}

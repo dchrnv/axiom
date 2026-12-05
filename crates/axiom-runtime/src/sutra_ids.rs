@@ -100,9 +100,19 @@ pub(crate) fn tension_trace_id(created_at: u64) -> u32 {
     (created_at as u32).wrapping_add(0xD000_0001).max(1)
 }
 
+/// Ключ точки роли для реестра (вид RolePoint, КТ1 шаг 3в): домен и три
+/// координаты упакованы в 64 бита без хеша, поэтому разные точки всегда
+/// дают разные ключи.
+pub(crate) fn role_point_key(domain_id: u16, pos: [i16; 3]) -> u64 {
+    (domain_id as u64) << 48
+        | (pos[0] as u16 as u64) << 32
+        | (pos[1] as u16 as u64) << 16
+        | (pos[2] as u16 as u64)
+}
+
 /// Конец связи роли ASHTI в MAYA (orchestrator). Было: orchestrator.rs
-/// `domain_position_hash`. Попадает в Connection.target_id, то есть живёт
-/// в том же пространстве номеров, что и sutra_id.
+/// `domain_position_hash`. Старая формула, оставлена для ловушки до шага 5.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
     let mut h: u64 = 0xcbf29ce484222325;
     h ^= domain_id as u64;
@@ -120,6 +130,24 @@ pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
 // снаружи в InjectToken.reserved[0..4]. КТ1 шаг 3: якоря и внешние токены получают
 // номер у реестра (виды Anchor / External), чтение reserved[0..4] закрыто.
 // Ловушка пока проверяет старые формулы и счётчик («event»); переписывается на шаге 5.
+
+#[cfg(test)]
+mod role_point_key_tests {
+    use super::role_point_key;
+
+    #[test]
+    fn role_point_key_is_lossless() {
+        let k = role_point_key(105, [-1, 0, 32767]);
+        assert_eq!(k >> 48, 105);
+        assert_eq!((k >> 32) as u16 as i16, -1);
+        assert_eq!((k >> 16) as u16 as i16, 0);
+        assert_eq!(k as u16 as i16, 32767);
+        // соседние точки и соседние домены не сливаются
+        assert_ne!(role_point_key(105, [1, 0, 0]), role_point_key(105, [0, 1, 0]));
+        assert_ne!(role_point_key(105, [0, 0, 0]), role_point_key(106, [0, 0, 0]));
+        assert_ne!(role_point_key(105, [-1, 0, 0]), role_point_key(105, [0, -1, 0]));
+    }
+}
 
 #[cfg(test)]
 mod kt1_trap {

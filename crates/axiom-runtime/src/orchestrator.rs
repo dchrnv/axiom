@@ -6,6 +6,7 @@
 // Маршрутизация: SUTRA(0) → EXPERIENCE(9) → [reflex OR ASHTI(1-8)] → MAYA(10)
 
 use crate::engine::AxiomEngine;
+use crate::sutra_registry::SourceKind;
 use axiom_arbiter::RoutingResult;
 use axiom_config::GUARDIAN_CHECK_REQUIRED;
 use axiom_core::{Connection, Token};
@@ -63,7 +64,7 @@ pub(crate) fn route_token(engine: &mut AxiomEngine, token: Token) -> RoutingResu
 ///
 /// `source_id` = sutra_id входного токена — совпадает с sutra_id MAYA-токена из process_and_observe,
 ///   что позволяет FrameWeaver::compute_centroid найти токен по t.sutra_id == p.sutra_id (E2 fix).
-/// `target_id` = hash(domain_id, position) для каждого ASHTI-результата — уникален по роли.
+/// `target_id` = номер реестра Сутры для точки (domain_id, position), вид RolePoint (КТ1 шаг 3в).
 /// `link_type`  = 0x0800 | (role << 4) — синтаксический слой.
 ///
 /// Игнорирует ошибки ёмкости (best-effort).
@@ -90,20 +91,21 @@ fn bridge_to_maya(engine: &mut AxiomEngine, result: &RoutingResult, input_sutra_
         // target_id включает domain_id → уникален даже когда позиции совпадают.
         // Token::new ставит target=position, поэтому apply_spatial не двигает токен
         // при первом вызове. Включение domain_id гарантирует уникальность по роли.
-        let target_id = domain_position_hash(ashti_tok.domain_id, ashti_tok.position);
+        // КТ1 шаг 3в: номер конца связи выдаёт реестр Сутры (вид RolePoint).
+        // Разные виды не делят номеров, поэтому совпасть с source_id он не может;
+        // проверка оставлена как страховка.
+        let target_id = engine.sutra_id(
+            SourceKind::RolePoint,
+            crate::sutra_ids::role_point_key(ashti_tok.domain_id, ashti_tok.position),
+        );
         if target_id == source_id {
-            continue; // коллизия хеша — крайне редко
+            continue;
         }
         let mut conn = Connection::new(source_id, target_id, maya_domain_id, event_id);
         conn.link_type = 0x0800 | (role << 4);
         conn.strength = consolidated.mass as f32 / 255.0;
         let _ = engine.ashti.inject_connection(maya_domain_id, conn);
     }
-}
-
-/// Конец связи роли → номер. Формула переехала в `sutra_ids::role_link_target_id` (AXMONE КТ1).
-fn domain_position_hash(domain_id: u16, pos: [i16; 3]) -> u32 {
-    crate::sutra_ids::role_link_target_id(domain_id, pos)
 }
 
 /// Routing с ограниченным набором ролей (S5: TickBudget layer priority).
