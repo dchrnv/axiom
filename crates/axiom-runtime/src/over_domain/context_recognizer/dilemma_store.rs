@@ -294,14 +294,10 @@ fn dilemma_lineage_hash(record: &DilemmaRecord) -> u64 {
     let type_disc = record.dilemma_type as u8 as u64;
     let mut sorted = record.anchors_in_conflict.clone();
     sorted.sort_unstable();
-    let mut h: u64 = 0xcbf29ce484222325;
-    h ^= type_disc;
-    h = h.wrapping_mul(0x100000001b3);
-    for id in sorted {
-        h ^= id as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
+    sorted
+        .into_iter()
+        .fold(crate::sutra_ids::Fnv1a::new().word(type_disc), |h, id| h.word(id as u64))
+        .finish()
 }
 
 /// Валентность анкера по типу разрешения (−128..127).
@@ -526,5 +522,25 @@ mod tests {
         // Должны быть: InjectFrameAnchor + 2 BondTokens (по одному на каждый anchor)
         assert!(cmds.len() >= 2);
         assert!(!store.has_pending_crystallizations());
+    }
+}
+
+/// КТ1 шаг 4: значения хешей сняты до перевода на общий `sutra_ids::Fnv1a`
+/// и закреплены — хеши кадров и дилемм служат ключами реестра Сутры и лежат на диске.
+#[cfg(test)]
+mod fnv_golden {
+    use super::*;
+    #[test]
+    fn dilemma_lineage_hash_value_is_frozen() {
+        let rec = DilemmaRecord {
+            id: 1,
+            dilemma_type: DilemmaType::OntologicalConflict,
+            anchors_in_conflict: vec![900, 7, 42],
+            detected_at_tick: 0,
+            intensity: 0.5,
+            resolved: false,
+            resolution: None,
+        };
+        assert_eq!(dilemma_lineage_hash(&rec), 0x0691538802487381);
     }
 }

@@ -533,12 +533,10 @@ impl FrameWeaver {
     fn fnv1a_lineage_hash(ids: &[u32]) -> u64 {
         let mut sorted = ids.to_vec();
         sorted.sort_unstable();
-        let mut h: u64 = 0xcbf29ce484222325;
-        for id in sorted {
-            h ^= id as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        h
+        sorted
+            .into_iter()
+            .fold(crate::sutra_ids::Fnv1a::new(), |h, id| h.word(id as u64))
+            .finish()
     }
 
     /// Вычислить центроид позиций участников по данным MAYA.
@@ -2603,5 +2601,17 @@ mod tests {
         assert!(fw.drain_commands().is_empty());
         fw.on_tick(2, &ashti).unwrap();
         assert!(!fw.drain_commands().is_empty(), "empty rules: threshold baseline must work");
+    }
+}
+
+/// КТ1 шаг 4: значения хешей сняты до перевода на общий `sutra_ids::Fnv1a`
+/// и закреплены — хеши кадров и дилемм служат ключами реестра Сутры и лежат на диске.
+#[cfg(test)]
+mod fnv_golden {
+    use super::*;
+    #[test]
+    fn lineage_hash_value_is_frozen() {
+        assert_eq!(FrameWeaver::fnv1a_lineage_hash(&[3, 1, 2]), 0xd0aa6218672cf5ab);
+        assert_eq!(FrameWeaver::fnv1a_lineage_hash(&[40, 10, 30, 20]), 0xdfd466d299e427e5);
     }
 }

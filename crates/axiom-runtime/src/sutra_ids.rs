@@ -10,15 +10,43 @@
 // На следующих шагах КТ1 эти функции переключатся на реестр Сутры,
 // и тест-ловушка внизу станет зелёным. См. docs/specs/spec-kt1-identity.md.
 
-/// FNV-1a, 64 бита — ключ источника для реестра Сутры (КТ1, шаг 3).
-/// На шаге 4 остальные копии FNV в коде заменятся этой.
-pub(crate) fn fnv1a64(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for &b in bytes {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
+/// FNV-1a, 64 бита — единственная копия на `axiom-runtime` (КТ1, шаг 4).
+///
+/// Два шага подмешивания:
+/// - `bytes` — классический FNV-1a, по байту;
+/// - `word` — число целиком за один шаг (так исторически хешируются наборы
+///   номеров и поля токена). На 64 битах совпадений это не даёт; беда старой
+///   формулы концов связей была в обрезке до 28 бит, а не в способе.
+#[derive(Clone, Copy)]
+pub(crate) struct Fnv1a(u64);
+
+impl Fnv1a {
+    const OFFSET: u64 = 0xcbf29ce484222325;
+    const PRIME: u64 = 0x100000001b3;
+
+    pub(crate) fn new() -> Self {
+        Fnv1a(Self::OFFSET)
     }
-    h
+
+    pub(crate) fn bytes(mut self, bytes: &[u8]) -> Self {
+        for &b in bytes {
+            self = self.word(b as u64);
+        }
+        self
+    }
+
+    pub(crate) fn word(self, w: u64) -> Self {
+        Fnv1a((self.0 ^ w).wrapping_mul(Self::PRIME))
+    }
+
+    pub(crate) fn finish(self) -> u64 {
+        self.0
+    }
+}
+
+/// FNV-1a по байтам — ключ источника для реестра Сутры.
+pub(crate) fn fnv1a64(bytes: &[u8]) -> u64 {
+    Fnv1a::new().bytes(bytes).finish()
 }
 
 /// Ключ якоря из конфига для реестра Сутры: хеш устойчивого имени `<scope>:<name>`.
@@ -48,11 +76,7 @@ pub(crate) fn dilemma_key(lineage_hash: u64, signal: u8) -> u64 {
 /// Диапазон: 0x8000_0001..=0xFFFF_FFFF (старший бит установлен).
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn anchor_id(id: &str) -> u32 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in id.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
+    let h = fnv1a64(id.as_bytes());
     let low = (h & 0x7FFF_FFFF) as u32;
     0x8000_0000 | if low == 0 { 1 } else { low }
 }
@@ -114,13 +138,10 @@ pub(crate) fn role_point_key(domain_id: u16, pos: [i16; 3]) -> u64 {
 /// `domain_position_hash`. Старая формула, оставлена для ловушки до шага 5.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    h ^= domain_id as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    for &v in &pos {
-        h ^= (v as u16) as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
+    let h = pos
+        .iter()
+        .fold(Fnv1a::new().word(domain_id as u64), |h, &v| h.word(v as u16 as u64))
+        .finish();
     let id = (h & 0x0FFF_FFFF) as u32;
     if id == 0 { 1 } else { id }
 }
@@ -130,6 +151,21 @@ pub(crate) fn role_link_target_id(domain_id: u16, pos: [i16; 3]) -> u32 {
 // снаружи в InjectToken.reserved[0..4]. КТ1 шаг 3: якоря и внешние токены получают
 // номер у реестра (виды Anchor / External), чтение reserved[0..4] закрыто.
 // Ловушка пока проверяет старые формулы и счётчик («event»); переписывается на шаге 5.
+
+#[cfg(test)]
+mod fnv_tests {
+    use super::{fnv1a64, Fnv1a};
+
+    /// Эталонные значения FNV-1a 64 (из описания алгоритма).
+    #[test]
+    fn fnv1a64_matches_reference_vectors() {
+        assert_eq!(fnv1a64(b""), 0xcbf29ce484222325);
+        assert_eq!(fnv1a64(b"a"), 0xaf63dc4c8601ec8c);
+        assert_eq!(fnv1a64(b"foobar"), 0x85944171f73967e8);
+        // по байтам и по шагам — одно и то же
+        assert_eq!(Fnv1a::new().bytes(b"foo").bytes(b"bar").finish(), fnv1a64(b"foobar"));
+    }
+}
 
 #[cfg(test)]
 mod role_point_key_tests {

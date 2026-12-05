@@ -2338,20 +2338,14 @@ fn read_reinforce_frame_payload(payload: &[u8; 48]) -> ReinforceFramePayload {
 /// FNV-1a хэш ключевых полей токена — для диагностического вывода.
 /// Тот же алгоритм что и pattern_hash в experience.rs.
 fn fnv1a_token_hash(token: &Token) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    h ^= token.temperature as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h ^= token.mass as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h ^= token.valence as u8 as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h ^= token.position[0] as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h ^= token.position[1] as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h ^= token.position[2] as u64;
-    h = h.wrapping_mul(0x100000001b3);
-    h
+    crate::sutra_ids::Fnv1a::new()
+        .word(token.temperature as u64)
+        .word(token.mass as u64)
+        .word(token.valence as u8 as u64)
+        .word(token.position[0] as u64)
+        .word(token.position[1] as u64)
+        .word(token.position[2] as u64)
+        .finish()
 }
 
 /// Построить Token из InjectTokenPayload
@@ -2411,5 +2405,20 @@ fn sleep_trigger_from_kind(kind: SleepTriggerKind, scheduler: &DreamScheduler) -
             fatigue_score: scheduler.current_fatigue(),
         },
         SleepTriggerKind::ExplicitCommand => SleepTrigger::ExplicitCommand { source: 0 },
+    }
+}
+
+/// КТ1 шаг 4: значения хешей сняты до перевода на общий `sutra_ids::Fnv1a`
+/// и закреплены — хеши кадров и дилемм служат ключами реестра Сутры и лежат на диске.
+#[cfg(test)]
+mod fnv_golden {
+    use super::*;
+    #[test]
+    fn token_hash_value_is_frozen() {
+        let mut t = Token::new(7, 101, [100, -200, 300], 1);
+        t.temperature = 50;
+        t.mass = 80;
+        t.valence = -3;
+        assert_eq!(fnv1a_token_hash(&t), 0x08a25d92b49de722);
     }
 }

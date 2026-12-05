@@ -39,6 +39,7 @@ use crate::over_domain::context_recognizer::conflicts::SubsystemConflict;
 use crate::over_domain::context_recognizer::dilemma_store::{DilemmaStore, DilemmaType};
 
 use super::tension::{compute_tension_score, DILEMMA_THRESHOLD};
+use crate::sutra_ids::Fnv1a;
 use crate::sutra_registry::{SharedSutraRegistry, SourceKind};
 
 /// Тики CR между повторными регистрациями одной пары подсистем как дилеммы (Сигнал A).
@@ -104,12 +105,11 @@ fn centroid(
 
 /// FNV-1a хэш канонической пары подсистем (по именам).
 fn pair_lineage_hash(a: SubsystemId, b: SubsystemId) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for byte in a.name().bytes().chain(":".bytes()).chain(b.name().bytes()) {
-        h ^= byte as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h
+    Fnv1a::new()
+        .bytes(a.name().as_bytes())
+        .bytes(b":")
+        .bytes(b.name().as_bytes())
+        .finish()
 }
 
 /// Детектор дилемм V2.1 — встроен в ContextRecognizer.
@@ -448,14 +448,11 @@ fn stress_position(dominant: SubsystemId, refs: &HashMap<SubsystemId, Vec<[i16; 
 /// Выравнивание по cooldown_ticks — одно событие стресса за период.
 fn stress_lineage_hash(dominant: SubsystemId, tick: u64, cooldown: u64) -> u64 {
     let period = if cooldown > 0 { tick / cooldown } else { tick };
-    let mut h: u64 = 0xcbf29ce484222325;
-    for byte in b"stress:".iter().chain(dominant.name().as_bytes()) {
-        h ^= *byte as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h ^= period;
-    h = h.wrapping_mul(0x100000001b3);
-    h
+    Fnv1a::new()
+        .bytes(b"stress:")
+        .bytes(dominant.name().as_bytes())
+        .word(period)
+        .finish()
 }
 
 /// Пространственная позиция для Frame Сигнала C: середина между двумя октантами.
@@ -485,18 +482,11 @@ fn octant_centroid_pos(oct: Octant) -> [i16; 3] {
 /// FNV-1a хэш для Signal C Frame: "corpus_callosum:" + frame sutra_id + period.
 fn cc_lineage_hash(frame_id: u32, tick: u64, cooldown: u64) -> u64 {
     let period = if cooldown > 0 { tick / cooldown } else { tick };
-    let mut h: u64 = 0xcbf29ce484222325;
-    for byte in b"corpus_callosum:".iter() {
-        h ^= *byte as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    for byte in frame_id.to_le_bytes().iter() {
-        h ^= *byte as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    h ^= period;
-    h = h.wrapping_mul(0x100000001b3);
-    h
+    Fnv1a::new()
+        .bytes(b"corpus_callosum:")
+        .bytes(&frame_id.to_le_bytes())
+        .word(period)
+        .finish()
 }
 
 #[cfg(test)]
@@ -929,5 +919,18 @@ mod tests {
         // Frame 99 has separate cooldown → fires independently
         det.detect_signal_c(&axial_99, &[99], &mut ds, 109, 110);
         assert_eq!(ds.active_count(), 2, "different frames have independent cooldowns");
+    }
+}
+
+/// КТ1 шаг 4: значения хешей сняты до перевода на общий `sutra_ids::Fnv1a`
+/// и закреплены — хеши кадров и дилемм служат ключами реестра Сутры и лежат на диске.
+#[cfg(test)]
+mod fnv_golden {
+    use super::*;
+    #[test]
+    fn signal_hash_values_are_frozen() {
+        assert_eq!(pair_lineage_hash(SubsystemId::Mathematics, SubsystemId::Morality), 0x09e33a2157d8775c);
+        assert_eq!(stress_lineage_hash(SubsystemId::Morality, 1234, 100), 0xf19484a4201e9408);
+        assert_eq!(cc_lineage_hash(0xDEAD_BEEF, 1234, 100), 0x1046527e958c2892);
     }
 }
