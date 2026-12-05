@@ -173,6 +173,13 @@ impl Receiving {
         self.novices.remove(&sutra_id)
     }
 
+    /// Номера новичков после `after`, по порядку, не больше `n` — для переноса
+    /// сном шагами.
+    pub fn ids_after(&self, after: u32, n: usize) -> Vec<u32> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        self.novices.range((Excluded(after), Unbounded)).take(n).map(|(k, _)| *k).collect()
+    }
+
     /// Новичок узнан снова (ответ «уже был»).
     pub fn mark_seen(&mut self, sutra_id: u32) {
         if self.novices.contains_key(&sutra_id) {

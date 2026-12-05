@@ -82,6 +82,8 @@ pub mod error_codes {
     pub const RECEIVING_TIRED: u16 = 1005;
     /// Приёмная полна: новое не принимается
     pub const RECEIVING_FULL: u16 = 1006;
+    /// Сплю: во сне внешний поток не пишется (кроме пометки «безопасность»)
+    pub const RECEIVING_ASLEEP: u16 = 1007;
     /// Arbiter не готов к обработке
     pub const ARBITER_NOT_READY: u16 = 2001;
     /// Нарушение правил CODEX Guardian
@@ -141,6 +143,11 @@ pub struct TickSchedule {
     /// Проверка доступной памяти для приёмной: каждые N тиков, если бюджет задан
     /// (default: 500; 0 = отключено). docs/specs/spec-receiving.md §7.
     pub memory_check_interval: u32,
+    /// Перенос сном: сущностей за тик сна (default: 64; 0 — всё за один тик).
+    /// docs/specs/spec-sleep.md.
+    pub sleep_transfer_batch: u32,
+    /// Отдых после сна: k × время сна в тиках (default: 2; 0 — без отдыха).
+    pub rest_factor: u32,
 }
 
 impl Default for TickSchedule {
@@ -164,6 +171,8 @@ impl Default for TickSchedule {
             target_tick_ns: 1_000_000,
             maya_cleanup_interval: 500,
             memory_check_interval: 500,
+            sleep_transfer_batch: 64,
+            rest_factor: 2,
         }
     }
 }
@@ -191,6 +200,11 @@ pub enum Place {
 pub const LINK_PART_OF: u16 = 0x0600;
 
 /// Узел, принятый дверью приёмной: токен для маршрутизации и ответ (номер, признак).
+/// Источник явного засыпания: конец сессии (spec-sleep.md).
+pub const SESSION_END_SOURCE: u16 = 0xFFF0;
+/// Источник явного засыпания: выключение — сон до конца, без отдыха.
+pub const SHUTDOWN_SOURCE: u16 = 0xFFF1;
+
 /// Итог переноса сном из приёмной в Сутру (spec-receiving §8).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SleepTransfer {
@@ -204,6 +218,8 @@ pub struct SleepTransfer {
     pub cycle_commands_ok: u32,
     /// Команды цикла сна: отказано ядром.
     pub cycle_commands_failed: u32,
+    /// Перенос прерван сторожем; недоперенесённое осталось в приёмной.
+    pub interrupted: bool,
 }
 
 struct AdmittedNode {
@@ -261,6 +277,16 @@ pub struct AxiomEngine {
     memory_budget: Option<MemoryBudget>,
     /// Итог последнего переноса сном.
     last_sleep_transfer: Option<SleepTransfer>,
+    /// Перенос текущего сна: идёт (накопленный итог) или нет.
+    sleep_transfer_acc: Option<SleepTransfer>,
+    /// Последний обработанный номер переноса текущего сна.
+    sleep_transfer_cursor: u32,
+    /// Событие переноса текущего сна (одно на сон).
+    sleep_transfer_event: u64,
+    /// Тик, до которого длится отдых.
+    rest_until: u64,
+    /// Сколько тиков длился последний сон (засыпание → конец переноса).
+    last_sleep_ticks: u64,
     /// Монотонный счётчик тиков (TickForward)
     pub tick_count: u64,
     /// Расписание периодических задач
@@ -389,6 +415,11 @@ impl AxiomEngine {
             maya_cleanup_mark: 0,
             memory_budget: None,
             last_sleep_transfer: None,
+            sleep_transfer_acc: None,
+            sleep_transfer_cursor: 0,
+            sleep_transfer_event: 0,
+            rest_until: 0,
+            last_sleep_ticks: 0,
             tick_count: 0,
             tick_schedule: TickSchedule::default(),
             guardian_config: GuardianConfig::default(),
@@ -1098,6 +1129,11 @@ impl AxiomEngine {
         use axiom_ucl::{node_answer, node_flags, node_kind};
         let p = read_inject_node_payload(&cmd.payload);
         let fatigue_now = self.receiving.fatigue() as u8;
+        if let Err(code) = self.wake_on_input(p.flags & axiom_ucl::node_flags::SAFETY != 0) {
+            let mut r = make_result(cmd.command_id, CommandStatus::SystemError, code, 0);
+            r.reserved[5] = fatigue_now;
+            return Err(r);
+        }
         let refuse = |code: u16| {
             let mut r = make_result(cmd.command_id, CommandStatus::SystemError, code, 0);
             r.reserved[5] = fatigue_now;
@@ -1560,6 +1596,7 @@ impl AxiomEngine {
             DreamPhaseState::FallingAsleep => self.tick_falling_asleep(),
             DreamPhaseState::Dreaming => self.tick_dreaming(),
             DreamPhaseState::Waking => self.tick_waking(),
+            DreamPhaseState::Resting => self.tick_resting(),
         };
 
         make_result(
@@ -1808,7 +1845,10 @@ impl AxiomEngine {
         // DreamScheduler: проверить триггеры засыпания
         let snapshot = self.collect_fatigue_snapshot();
         let decision = self.dream_scheduler.on_wake_tick(t, snapshot, had_intake);
-        if let SleepDecision::GoToSleep(kind) = decision {
+        // Запас приёмной (90 % и выше) — сон при первом простое (spec-receiving §6).
+        if !had_intake && self.receiving.fatigue() == Fatigue::Reserve {
+            self.transition_to_falling_asleep(SleepTrigger::Fatigue { fatigue_score: 255 });
+        } else if let SleepDecision::GoToSleep(kind) = decision {
             let trigger = sleep_trigger_from_kind(kind, &self.dream_scheduler);
             self.transition_to_falling_asleep(trigger);
         }
@@ -1947,6 +1987,7 @@ impl AxiomEngine {
 
         // Critical interrupt: если в буфере есть команда — просыпаемся
         if !self.dream_priority_buffer.is_empty() {
+            self.interrupt_sleep_transfer();
             self.transition_to_waking(WakeReason::CriticalSignal { source: 0 });
             return 0;
         }
@@ -1956,6 +1997,21 @@ impl AxiomEngine {
         let events = self.ashti.tick();
         self.pending_events.extend(events);
 
+        // Перенос приёмной в Сутру идёт шагами — после цикла сна (spec-sleep.md).
+        if let Some(mut acc) = self.sleep_transfer_acc.take() {
+            if self.sleep_transfer_step(&mut acc) {
+                let (depth_ok, depth_failed) = self.apply_dream_depth_update();
+                acc.cycle_commands_ok += depth_ok;
+                acc.cycle_commands_failed += depth_failed;
+                self.last_sleep_transfer = Some(acc);
+                self.discover_subsystem_candidates();
+                self.enter_rest();
+            } else {
+                self.sleep_transfer_acc = Some(acc);
+            }
+            return 0;
+        }
+
         let tick = self.tick_count;
         let event_id = self.com_next_id;
 
@@ -1963,15 +2019,16 @@ impl AxiomEngine {
 
         match result {
             crate::over_domain::CycleAdvanceResult::InProgress => {}
-            crate::over_domain::CycleAdvanceResult::Complete => {
+            crate::over_domain::CycleAdvanceResult::Complete
+            | crate::over_domain::CycleAdvanceResult::NotActive => {
                 let (ok, failed) = self.apply_dream_cycle_commands();
-                let mut transfer = self.sleep_transfer();
-                let (depth_ok, depth_failed) = self.apply_dream_depth_update();
-                transfer.cycle_commands_ok = ok + depth_ok;
-                transfer.cycle_commands_failed = failed + depth_failed;
-                self.last_sleep_transfer = Some(transfer);
-                self.discover_subsystem_candidates();
-                self.transition_to_waking(WakeReason::CycleComplete);
+                self.sleep_transfer_acc = Some(SleepTransfer {
+                    cycle_commands_ok: ok,
+                    cycle_commands_failed: failed,
+                    ..Default::default()
+                });
+                self.sleep_transfer_cursor = 0;
+                self.sleep_transfer_event = self.next_event_id();
             }
             crate::over_domain::CycleAdvanceResult::Timeout => {
                 let max = 50_000; // default — cycle config не публичен в этой версии
@@ -1979,12 +2036,109 @@ impl AxiomEngine {
                     max_dream_duration: max,
                 });
             }
-            crate::over_domain::CycleAdvanceResult::NotActive => {
-                self.transition_to_waking(WakeReason::CycleComplete);
-            }
         }
 
         0
+    }
+
+    /// Отдых после сна (spec-sleep.md): входа нет, физика доменов идёт свободно —
+    /// токены смещаются (сны). Пробуждение — по внутренней причине (команда в
+    /// буфере), по внешней (вход снаружи — `wake_on_input`) или от скуки, когда
+    /// отдых кончился.
+    fn tick_resting(&mut self) -> u16 {
+        if !self.dream_priority_buffer.is_empty() {
+            self.transition_to_waking(WakeReason::CriticalSignal { source: 0 });
+            return 0;
+        }
+        let events = self.ashti.tick();
+        let count = events.len() as u16;
+        self.apply_token_decay_events(&events);
+        self.pending_events.extend(events);
+        if self.tick_count >= self.rest_until {
+            self.transition_to_waking(WakeReason::Boredom);
+        }
+        count
+    }
+
+    /// Сон кончился (перенос завершён): отдых k × время сна, k = `rest_factor`.
+    fn enter_rest(&mut self) {
+        self.last_sleep_ticks = self.tick_count.saturating_sub(self.dream_started_at);
+        let rest = self.last_sleep_ticks * self.tick_schedule.rest_factor as u64;
+        if rest == 0 {
+            self.transition_to_waking(WakeReason::CycleComplete);
+            return;
+        }
+        self.rest_until = self.tick_count + rest;
+        self.dream_phase_state = DreamPhaseState::Resting;
+    }
+
+    /// Перенос прерван (сторож, критическая команда): уже перенесённое остаётся
+    /// в Сутре, остальное — в приёмной до следующего сна.
+    fn interrupt_sleep_transfer(&mut self) {
+        if let Some(mut acc) = self.sleep_transfer_acc.take() {
+            acc.interrupted = true;
+            self.last_sleep_transfer = Some(acc);
+        }
+    }
+
+    /// Вход снаружи (дверь) во время сна или отдыха (spec-sleep.md). Отдых —
+    /// внешняя причина проснуться, вход принимается. Сон (и засыпание) — внешний
+    /// поток не пишется: без пометки «безопасность» — отказ «сплю»; с пометкой —
+    /// сторож будит, перенос прерывается, вход принимается.
+    fn wake_on_input(&mut self, safety: bool) -> Result<(), u16> {
+        match self.dream_phase_state {
+            DreamPhaseState::Wake | DreamPhaseState::Waking => Ok(()),
+            DreamPhaseState::Resting => {
+                self.transition_to_waking(WakeReason::ExternalSignal);
+                Ok(())
+            }
+            DreamPhaseState::FallingAsleep | DreamPhaseState::Dreaming => {
+                if !safety {
+                    return Err(error_codes::RECEIVING_ASLEEP);
+                }
+                self.interrupt_sleep_transfer();
+                self.transition_to_waking(WakeReason::ExternalSignal);
+                Ok(())
+            }
+        }
+    }
+
+    /// Конец сессии (пользователь ушёл, процесс живёт) — повод для сна: сон,
+    /// отдых, пробуждение обычным порядком (docs/design.md, раздел 7).
+    pub fn end_session(&mut self) {
+        if self.dream_phase_state == DreamPhaseState::Wake {
+            self.transition_to_falling_asleep(SleepTrigger::ExplicitCommand { source: SESSION_END_SOURCE });
+        }
+    }
+
+    /// Перед выключением: сон до конца (перенос), без отдыха. Возвращает итог
+    /// переноса; `None` — не уложились в `max_ticks`.
+    pub fn sleep_before_shutdown(&mut self, max_ticks: u32) -> Option<SleepTransfer> {
+        let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
+        // Уже отдыхаем или просыпаемся — сон этого цикла кончился.
+        if matches!(self.dream_phase_state, DreamPhaseState::Resting | DreamPhaseState::Waking) {
+            return self.last_sleep_transfer;
+        }
+        if self.dream_phase_state == DreamPhaseState::Wake {
+            self.transition_to_falling_asleep(SleepTrigger::ExplicitCommand { source: SHUTDOWN_SOURCE });
+        }
+        for _ in 0..max_ticks {
+            self.process_command(&tick);
+            if !matches!(self.dream_phase_state, DreamPhaseState::FallingAsleep | DreamPhaseState::Dreaming) {
+                return self.last_sleep_transfer;
+            }
+        }
+        None
+    }
+
+    /// Состояние сна (бодрствование, засыпание, сон, отдых, пробуждение).
+    pub fn sleep_state(&self) -> DreamPhaseState {
+        self.dream_phase_state
+    }
+
+    /// Сколько тиков длился последний сон (засыпание → конец переноса).
+    pub fn last_sleep_ticks(&self) -> u64 {
+        self.last_sleep_ticks
     }
 
     /// H1: кластеризация approved EmergentPrimitives в SubsystemCandidate'ы.
@@ -2060,10 +2214,12 @@ impl AxiomEngine {
     }
 
     fn transition_to_waking(&mut self, reason: WakeReason) {
-        let is_interrupted = !matches!(
-            reason,
-            WakeReason::CycleComplete | WakeReason::Timeout { .. }
-        );
+        // Прерванным считается только сон; пробуждение из отдыха — обычный порядок.
+        let is_interrupted = self.dream_phase_state != DreamPhaseState::Resting
+            && !matches!(
+                reason,
+                WakeReason::CycleComplete | WakeReason::Timeout { .. } | WakeReason::Boredom
+            );
         if is_interrupted {
             self.dream_phase_stats.interrupted_dreams += 1;
         }
@@ -2085,76 +2241,90 @@ impl AxiomEngine {
         (ok, failed)
     }
 
-    /// Перенос сном (spec-receiving §8, решение 2026-12-05): подтверждённые
+    /// Перенос сном (spec-receiving §8, spec-sleep.md, решение 2026-12-05): подтверждённые
     /// новички приёмной — узнанные повторно, с «безопасностью», кадры — переходят
     /// в Сутру (номер тот же, сущность запертая); состав становится связями в
     /// Сутре, участники кадра — связями ролей. Разовые отпускаются вместе со
     /// взглядами; номер остаётся в реестре. Сутра не приняла (полна) — сущность
     /// остаётся в приёмной, счёт «отказано».
-    fn sleep_transfer(&mut self) -> SleepTransfer {
+    /// Шаг переноса: не больше `sleep_transfer_batch` новичков по порядку номеров.
+    /// Возвращает `true`, когда перенос текущего сна закончен.
+    fn sleep_transfer_step(&mut self, acc: &mut SleepTransfer) -> bool {
+        let batch = match self.tick_schedule.sleep_transfer_batch {
+            0 => usize::MAX,
+            n => n as usize,
+        };
+        let ids = self.receiving.ids_after(self.sleep_transfer_cursor, batch);
+        for &id in &ids {
+            self.sleep_transfer_cursor = id;
+            self.transfer_one(id, acc);
+        }
+        ids.len() < batch || self.receiving.ids_after(self.sleep_transfer_cursor, 1).is_empty()
+    }
+
+    /// Перенос одного новичка сном. Одна сущность не прерывается.
+    fn transfer_one(&mut self, id: u32, out: &mut SleepTransfer) {
         use axiom_core::{STATE_LOCKED, TOKEN_FLAG_FRAME_ANCHOR, TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE};
         let level = self.ashti.level_id();
         let sutra = level * 100;
         let experience = level * 100 + 9;
-        let event_id = self.next_event_id();
-        let mut out = SleepTransfer::default();
-        for entity in self.receiving.novices() {
-            let id = entity.sutra_id;
-            if !self.receiving.is_confirmed(id) {
-                self.receiving.release(id);
-                self.ashti.remove_views(id);
-                out.released += 1;
-                continue;
-            }
-            if self.place_is_sutra(id) {
-                self.receiving.release(id);
-                out.moved += 1;
-                continue;
-            }
-            let parts = self.receiving.parts_of(id).to_vec();
-            let is_frame = entity.type_flags & TOKEN_FLAG_FRAME_ANCHOR != 0;
-            let mut t = entity;
-            t.domain_id = sutra;
-            t.state = STATE_LOCKED;
-            t.last_event_id = event_id;
-            if is_frame {
-                t.type_flags |= TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE;
-            }
-            if self.ashti.inject_token(sutra, t).is_err() {
-                out.refused += 1;
-                continue;
-            }
+        let event_id = self.sleep_transfer_event;
+        let Some(&entity) = self.receiving.entity(id) else {
+            return;
+        };
+        if !self.receiving.is_confirmed(id) {
+            self.receiving.release(id);
+            self.ashti.remove_views(id);
+            out.released += 1;
+            return;
+        }
+        if self.place_is_sutra(id) {
             self.receiving.release(id);
             out.moved += 1;
-            for (i, &part) in parts.iter().enumerate() {
-                if self.place_is_sutra(part) {
-                    self.link_part_in(sutra, part, id, i as u16, event_id);
-                }
-            }
-            if is_frame {
-                let frame = self
-                    .ashti
-                    .index_of(experience)
-                    .and_then(|i| self.ashti.state(i))
-                    .and_then(|st| crate::over_domain::restore_frame_from_anchor(id, st).ok());
-                for p in frame.map(|f| f.participants).unwrap_or_default() {
-                    let bond = BondTokensPayload {
-                        source_id: id,
-                        target_id: p.sutra_id,
-                        domain_id: sutra,
-                        link_type: p.role_link_type,
-                        strength: 1.0,
-                        conn_flags: FLAG_ACTIVE,
-                        origin_domain: p.origin_domain_id,
-                        role_id: 0,
-                        reserved: [0; 24],
-                    };
-                    let cmd = UclCommand::new(OpCode::BondTokens, sutra as u32, 200, 0).with_payload(&bond);
-                    let _ = self.process_command(&cmd);
-                }
+            return;
+        }
+        let parts = self.receiving.parts_of(id).to_vec();
+        let is_frame = entity.type_flags & TOKEN_FLAG_FRAME_ANCHOR != 0;
+        let mut t = entity;
+        t.domain_id = sutra;
+        t.state = STATE_LOCKED;
+        t.last_event_id = event_id;
+        if is_frame {
+            t.type_flags |= TOKEN_FLAG_PROMOTED_FROM_EXPERIENCE;
+        }
+        if self.ashti.inject_token(sutra, t).is_err() {
+            out.refused += 1;
+            return;
+        }
+        self.receiving.release(id);
+        out.moved += 1;
+        for (i, &part) in parts.iter().enumerate() {
+            if self.place_is_sutra(part) {
+                self.link_part_in(sutra, part, id, i as u16, event_id);
             }
         }
-        out
+        if is_frame {
+            let frame = self
+                .ashti
+                .index_of(experience)
+                .and_then(|i| self.ashti.state(i))
+                .and_then(|st| crate::over_domain::restore_frame_from_anchor(id, st).ok());
+            for p in frame.map(|f| f.participants).unwrap_or_default() {
+                let bond = BondTokensPayload {
+                    source_id: id,
+                    target_id: p.sutra_id,
+                    domain_id: sutra,
+                    link_type: p.role_link_type,
+                    strength: 1.0,
+                    conn_flags: FLAG_ACTIVE,
+                    origin_domain: p.origin_domain_id,
+                    role_id: 0,
+                    reserved: [0; 24],
+                };
+                let cmd = UclCommand::new(OpCode::BondTokens, sutra as u32, 200, 0).with_payload(&bond);
+                let _ = self.process_command(&cmd);
+            }
+        }
     }
 
     /// Итог последнего переноса сном (`None` — сна с переносом ещё не было).

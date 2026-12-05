@@ -348,17 +348,21 @@ fn tired_receiving_keeps_the_last_tenth_for_safety() {
 }
 
 /// В запасе приёмной фоновые процессы нового не берут: ткач не рождает кадры.
-/// Без запрета 20 000 тиков простоя после прогона через `InjectToken` растят
-/// приёмную 40 → 80 (после прогона через дверь кадры не растут и без запрета).
+/// Без запрета 20 000 тиков после прогона через `InjectToken` растят приёмную
+/// 40 → 80 (после прогона через дверь кадры не растут и без запрета). Вход
+/// знакомого узла каждый тик держит движок бодрым: в запасе сон начался бы при
+/// первом простое и разгрузил бы приёмную.
 #[test]
 fn background_takes_nothing_new_in_reserve() {
     let mut engine = engine_after_run();
-    without_sleep(&mut engine); // сон разгрузил бы приёмную — здесь проверяется только запрет
+    without_sleep(&mut engine);
+    engine.process_command(&node(1)); // знакомый узел для входа каждый тик
     let before = engine.receiving().len();
     engine.set_receiving_capacity(before + 1); // заполнение выше 90 %
     assert_eq!(engine.receiving_fatigue(), Fatigue::Reserve);
     let tick = UclCommand::new(OpCode::TickForward, 0, 100, 0);
     for _ in 0..20_000 {
+        engine.process_and_observe(&node(1));
         engine.process_command(&tick);
     }
     assert_eq!(engine.receiving().len(), before, "в запасе приёмная не растёт");

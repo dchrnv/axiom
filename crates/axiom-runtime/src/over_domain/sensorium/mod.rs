@@ -346,6 +346,7 @@ fn dream_phase_to_u8(phase: DreamPhaseState) -> u8 {
         DreamPhaseState::FallingAsleep => 1,
         DreamPhaseState::Dreaming => 2,
         DreamPhaseState::Waking => 3,
+        DreamPhaseState::Resting => 4,
     }
 }
 

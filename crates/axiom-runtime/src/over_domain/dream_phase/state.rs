@@ -14,6 +14,10 @@ pub enum DreamPhaseState {
     FallingAsleep = 1,
     Dreaming = 2,
     Waking = 3,
+    /// Отдых после сна: входа нет, физика доменов идёт свободно (сны).
+    /// Длится k × время сна; пробуждение — по причине или от скуки
+    /// (docs/specs/spec-sleep.md).
+    Resting = 4,
 }
 
 /// Причина засыпания — фиксируется в DreamPhaseEvent и DreamReport.
@@ -31,6 +35,10 @@ pub enum WakeReason {
     CriticalSignal { source: u16 },
     Timeout { max_dream_duration: u32 },
     GuardianOverride,
+    /// Внешняя причина: вход снаружи во время отдыха или сторож во сне.
+    ExternalSignal,
+    /// Отдых кончился без причины.
+    Boredom,
 }
 
 /// События машины состояний DREAM-фазы — отправляются в COM.
