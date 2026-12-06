@@ -49,6 +49,8 @@ pub struct DConfig {
     pub heads: usize,
     /// Сверка: длина совпадения с корпусом, символов.
     pub grounding_chars: usize,
+    /// Ответ считается цитатой корпуса, если самый длинный совпавший кусок не короче (символов).
+    pub quote_chars: usize,
 }
 
 impl Default for DConfig {
@@ -62,6 +64,7 @@ impl Default for DConfig {
             head_fanout: 400,
             heads: 8,
             grounding_chars: 12,
+            quote_chars: 30,
         }
     }
 }
@@ -352,6 +355,7 @@ impl Memory {
         }
         if best.1 > 0 {
             g.longest = a[best.0..best.0 + best.1].iter().collect::<String>().trim().to_string();
+            g.longest_len = g.longest.chars().count();
         }
         g
     }
@@ -364,6 +368,8 @@ pub struct Grounding {
     pub share: f64,
     /// Самый длинный такой кусок.
     pub longest: String,
+    /// Его длина, символов.
+    pub longest_len: usize,
 }
 
 /// Строчные буквы и цифры, прочее — один пробел.
@@ -557,9 +563,9 @@ pub fn render(info: &DInfo, qs: &[DQuestion]) -> String {
         c.window_bytes, c.windows, c.min_piece_bytes, c.max_piece_hits, c.head_depth, c.head_fanout, c.heads, c.grounding_chars
     );
     s += "\nПути подсказки: **без подсказки** — вопрос как есть; **окно по месту** — куски вопроса, узнанные axmg, ищутся в тексте корпусов, берутся окна, где сошлось больше редких кусков; **Сутра без головы** — куски вопроса, лежащие в Сутре; **Сутра с головой** — от куска вверх по связям «часть → целое» до самых высоких целых, целые разворачивает в текст axmg; **Сутра с двумя головами** — целые, к которым поднимаются два разных куска вопроса.\n\n";
-    s += "«Ответ в подсказке» — подсказка содержит ожидаемую строку. «Сверка» — доля букв ответа в совпадениях с корпусом (без совпадений с текстом вопроса).\n\n## Итог\n\n";
+    s += "«Ответ в подсказке» — подсказка содержит ожидаемую строку. «Сверка» — доля букв ответа в совпадениях с корпусом (без совпадений с текстом вопроса). «Цитата» — самый длинный совпавший кусок не короче порога: ответ взят из корпуса слово в слово; шаблонные фразы отказа короче.\n\n## Итог\n\n";
     if with_model {
-        s += "| путь | ответ в подсказке | верно (ответ в корпусе) | верно (ловушки) | сверка: верные ответы | сверка: ловушки | подсказка, символов (медиана) |\n|---|---|---|---|---|---|---|\n";
+        s += &format!("| путь | ответ в подсказке | верно (ответ в корпусе) | верно (ловушки) | сверка: верные ответы | сверка: ловушки | цитата ≥ {n}: верные ответы | цитата ≥ {n}: ответы на ловушки | подсказка, символов (медиана) |\n|---|---|---|---|---|---|---|---|---|\n", n = info.cfg.quote_chars);
     } else {
         s += "| путь | ответ в подсказке | подсказка, символов (медиана) |\n|---|---|---|\n";
     }
@@ -576,14 +582,19 @@ pub fn render(info: &DInfo, qs: &[DQuestion]) -> String {
             let ok_tr = traps.iter().filter(|q| q.answers[vi].passed).count();
             let g_in: Vec<f64> = inc.iter().filter(|q| q.answers[vi].passed).map(|q| q.answers[vi].grounding.share).collect();
             let g_tr: Vec<f64> = traps.iter().map(|q| q.answers[vi].grounding.share).collect();
+            let qc = info.cfg.quote_chars;
+            let quote_in = inc.iter().filter(|q| q.answers[vi].passed && q.answers[vi].grounding.longest_len >= qc).count();
+            let quote_tr = traps.iter().filter(|q| q.answers[vi].grounding.longest_len >= qc).count();
             s += &format!(
-                "| {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 v.name(),
                 hint_cell,
                 pct(ok_in, inc.len()),
                 pct(ok_tr, traps.len()),
                 mean(&g_in),
                 mean(&g_tr),
+                format!("{} из {}", quote_in, ok_in),
+                format!("{} из {}", quote_tr, traps.len()),
                 median
             );
         } else {
